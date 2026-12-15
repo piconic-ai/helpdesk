@@ -1,6 +1,8 @@
 import { beforeAll, afterAll, expect, it, vi } from 'vitest'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { accessEmail } from '../src/core/operators/access-client'
+import { currentOperator } from '../src/core/operators/access-usecase'
+import type { Bindings } from '../src/core/settings/bindings'
 
 const issuer = 'https://helpdesk-unit.cloudflareaccess.com'
 const audience = 'helpdesk'
@@ -49,3 +51,18 @@ it.each([
     )
   },
 )
+
+it.each([
+  ['unset', undefined],
+  ['a full URL', issuer],
+  ['a full domain', 'helpdesk-unit.cloudflareaccess.com'],
+])('F01-AC11: %s team name admits nobody', async (_name, teamName) => {
+  const token = await new SignJWT({ email: 'user@example.org' })
+    .setProtectedHeader({ alg: 'RS256', kid: 'team' })
+    .setIssuer(issuer)
+    .setAudience(audience)
+    .setExpirationTime('1h')
+    .sign(team.privateKey)
+  const env = { ACCESS_TEAM: teamName, ACCESS_AUDIENCE: audience } as Bindings
+  expect(await currentOperator(env, token)).toBeNull()
+})

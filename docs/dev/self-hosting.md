@@ -72,10 +72,10 @@ python3 scripts/test-self-host.py
 
 ボタンでは終わらないものがあります。運営画面の Access、カスタムドメイン、メールの送受信、最初の窓口の登録です。Access の値が足りないか正しくないあいだ、Worker は運営者を決められず、運営画面にはだれも入れません。次の順に進めてください。
 
-1. 運営画面のホスト(例 `desk.example.com`)に、Zero Trust の Self-hosted application を作ります。Worker はまだなくてかまいません。アプリの Application Audience (AUD) とチームのドメインを控えます。
-2. 上のボタンを押し、複製先のリポジトリ名と Worker 名を決めます。設定画面で `ACCESS_ISSUER`(チームのドメイン)、`ACCESS_AUDIENCE`(AUD)、`SENDING_DOMAINS`(送信ドメイン)を入力します。この 3 つは Worker の secret として保存され、あとのデプロイで上書きされません。
+1. 運営画面のホスト(例 `desk.example.com`)に、Zero Trust の Self-hosted application を作ります。Worker はまだなくてかまいません。アプリの Application Audience (AUD) とチーム名(チームのドメイン `チーム名.cloudflareaccess.com` の前の部分)を控えます。チーム名は、`curl -sS -o /dev/null -w '%{http_code}\n' https://チーム名.cloudflareaccess.com/cdn-cgi/access/certs` が 200 を返すことで確かめられます。
+2. 上のボタンを押し、複製先のリポジトリ名と Worker 名を決めます。設定画面で `ACCESS_TEAM`(チーム名)、`ACCESS_AUDIENCE`(AUD)、`SENDING_DOMAINS`(送信ドメイン)を入力します。この 3 つは Worker の secret として保存され、あとのデプロイで上書きされません。
 3. ビルドとデプロイの設定は、既定のまま使います。デプロイのたびに、`package.json` の `deploy` が、D1 のマイグレーションと `wrangler deploy` を順に行います。Dead Letter Queue(`helpdesk-dead-letters`)は、存在しなければ Cloudflare が作ります。[Dead Letter Queues](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/)
-4. 複製先のリポジトリの `wrangler.jsonc` に、運営画面のホストを `routes`、`workers_dev: false`、`preview_urls: false` で追加して push します。書き方は、次の節の例の `routes` などと同じです。`vars` の `ACCESS_ISSUER`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は、手順 2 で secret として入れたので、書かないでください。同じ名前を `vars` に書くと、デプロイのときに、その名前の secret が削除されます。[secret と変数の移し替え](https://developers.cloudflare.com/workers/configuration/secrets/)
+4. 複製先のリポジトリの `wrangler.jsonc` に、運営画面のホストを `routes`、`workers_dev: false`、`preview_urls: false` で追加して push します。書き方は、次の節の例の `routes` などと同じです。`vars` の `ACCESS_TEAM`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は、手順 2 で secret として入れたので、書かないでください。同じ名前を `vars` に書くと、デプロイのときに、その名前の secret が削除されます。[secret と変数の移し替え](https://developers.cloudflare.com/workers/configuration/secrets/)
 5. 「送受信を設定する」と「最初の窓口を開設して確認する」へ進みます。
 
 次の点は、まだ実際に押して確かめていません。最初にデプロイしたあとの結果を、このページに反映してください。
@@ -103,7 +103,7 @@ git diff --stat HEAD...upstream/main -- migrations wrangler.jsonc package.json
 5. 本番のブランチに push します。Workers Builds が、`package.json` の `deploy` に従って、マイグレーションとデプロイを行います。ダッシュボードのビルドの記録で、成功を確かめます。
 6. 窓口を 1 つ選び、受信箱が開くことと、外部の検証用メールが 1 件届くことを確かめます。
 
-手順 3 で自分の設定を変えたときは、変えた内容もコミットに含まれます。`ACCESS_ISSUER`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は secret なので、更新では変わりません。
+手順 3 で自分の設定を変えたときは、変えた内容もコミットに含まれます。`ACCESS_TEAM`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は secret なので、更新では変わりません。
 
 手でリソースを作りたい場合は、次の手順を使います。
 
@@ -132,7 +132,7 @@ pnpm exec wrangler queues create helpdesk-dead-letters
 | `ASSETS` | `./public` の画面と静的ファイル。認証を通すため `run_worker_first` を有効にする |
 | `AI` | チャット拡張を有効にする場合に Workers AI を接続 |
 
-Zero Trust の Access で運営画面のホスト全体を対象に Self-hosted application を作り、初回セットアップ担当者だけを許可する Allow ポリシーを設定します。アプリの Application Audience (AUD) とチームのドメインを控えます。Worker はリクエストの JWT について署名、発行者と対象アプリを検証します。[Self-hosted application の設定](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)・[Access JWT の検証](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
+Zero Trust の Access で運営画面のホスト全体を対象に Self-hosted application を作り、初回セットアップ担当者だけを許可する Allow ポリシーを設定します。アプリの Application Audience (AUD) とチーム名を控えます。Worker はリクエストの JWT について署名、発行者と対象アプリを検証します。[Self-hosted application の設定](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)・[Access JWT の検証](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
 
 次は `wrangler.jsonc` のトップレベルに追加するキーの例です。実際のチーム名、AUD、DNS 名に置き換えてください。本番環境の設定から開発用の `LOCAL_OPERATOR` を取り除きます。`SENDING_DOMAINS` には送信を有効にした窓口のドメインをカンマ区切りで指定します。Cron と Queues の consumer は配布設定を引き継ぎます。
 
@@ -143,7 +143,7 @@ Zero Trust の Access で運営画面のホスト全体を対象に Self-hosted 
   "preview_urls": false,
   "vars": {
     "ENVIRONMENT": "production",
-    "ACCESS_ISSUER": "https://your-team.cloudflareaccess.com",
+    "ACCESS_TEAM": "your-team",
     "ACCESS_AUDIENCE": "replace-with-your-application-aud",
     "SENDING_DOMAINS": "mail.example.com"
   }

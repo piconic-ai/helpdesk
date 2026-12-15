@@ -41,6 +41,6 @@ export interface Bindings {
   ASSETS: Fetcher
   ENVIRONMENT?: string
   LOCAL_OPERATOR?: string
-  ACCESS_ISSUER?: string
+  ACCESS_TEAM?: string
   ACCESS_AUDIENCE?: string
 }
