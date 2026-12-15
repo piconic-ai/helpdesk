@@ -6,20 +6,22 @@
 
 Node.js 24、pnpm 12.16.1、Python 3、bash、curl を用意し、このリポジトリのルートに移動してください。以下は新しいチェックアウトと空の D1 を前提とします。Cloudflare へのログインは不要です。
 
+このプロジェクトは Node.js 24 を使います（cf は 22.18 以上が必要で、Bun は使えません）。`cf dev` の既定の `development` モードでのみ、Vite の開発サーバーが `ENVIRONMENT=local`、`LOCAL_OPERATOR=operator@example.com`、`SENDING_DOMAINS=example.com` を設定します。次の UUID は開発用 D1 の固定値です。必ず `--local` を付けてください。
+
 **端末 1** で依存関係を導入します。Vite のビルドで画面を生成し、マイグレーションでテーブルを作ります。
 
 <!-- verify:install -->
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-pnpm exec wrangler d1 migrations apply DB --local --persist-to .wrangler/self-host
+pnpm exec cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir migrations
 ```
 
 同じ端末でローカル Worker を起動します。固定の運営者を使うため、接続先をループバックに限定します。
 
 <!-- verify:serve -->
 ```sh
-pnpm exec wrangler dev --local --ip 127.0.0.1 --port "${HELPDESK_PORT:-8787}" --persist-to .wrangler/self-host --var ENVIRONMENT:local --var LOCAL_OPERATOR:operator@example.com --var SENDING_DOMAINS:example.com
+pnpm exec cf dev -- --host 127.0.0.1 --port "${HELPDESK_PORT:-8787}" --strictPort
 ```
 
 **端末 2** を同じディレクトリで開きます。画面で操作する場合は `http://127.0.0.1:8787/settings` を開き、**全体の設定 → プロジェクトと窓口 → プロジェクトを追加** を開いて、プロジェクト名と窓口アドレスを登録します。以下は curl で同じ窓口を登録する例です。新しい環境で最初にアクセスした `operator@example.com` が全体の管理者になります。API トークンは発行時だけ表示されるので、この端末の環境変数に受け取ります。
@@ -50,7 +52,7 @@ node cli/helpdesk.mjs --json export.jsonl '{}' \
   | python3 -c 'import json,sys; sys.stdout.write(json.load(sys.stdin)["result"])' > helpdesk-export.jsonl
 ```
 
-端末 1 で Ctrl-C を押すと Worker が終了します。ローカルの状態は `.wrangler/self-host` に残ります。同じ手順を自動で試す場合は、次のコマンドだけで、一時ディレクトリに環境を作成し、上の各コマンドを実行して JSONL の内容を検査できます。
+端末 1 で Ctrl-C を押すと Worker が終了します。ローカルの状態は `.cloudflare/state/v3` に残ります。同じ手順を自動で試す場合は、次のコマンドだけで、一時ディレクトリに環境を作成し、上の各コマンドを実行して JSONL の内容を検査できます。
 
 ```sh
 python3 scripts/test-self-host.py
@@ -68,86 +70,81 @@ python3 scripts/test-self-host.py
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk)
 
-ボタンは、次の手順のうち、リソースの作成とデプロイを代わりに行います。Cloudflare がこのリポジトリを自分の GitHub アカウントに複製し、`wrangler.jsonc` を読んで D1・R2・Queues を作り、Workers Builds でビルドして Worker をデプロイします。以後は、複製したリポジトリに push するたびに、同じ流れでデプロイされます。[Deploy to Cloudflare ボタン](https://developers.cloudflare.com/workers/platform/deploy-buttons/)
+[cf を使うリポジトリの仕様](https://developers.cloudflare.com/workers/platform/deploy-buttons/#repositories-that-use-cf)では、設定画面でリソース名や変数を尋ねません。複製先の Workers Builds は `package.json` のスクリプトを使わず、`npx cf build` と `npx cf deploy --prebuilt` を実行します。識別子のないリソースは初回デプロイ時に作成され、次回から再利用されます。名前を指定したリソースは下表と照合してください。
 
-ボタンでは終わらないものがあります。運営画面の Access、カスタムドメイン、メールの送受信、最初の窓口の登録です。Access の値が足りないか正しくないあいだ、Worker は運営者を決められず、運営画面にはだれも入れません。次の順に進めてください。
+1. 運営画面のホスト全体（例 `desk.example.com`）に Access の Self-hosted application を作り、初回担当者だけを許可します。Application Audience（AUD）とチーム名を控えます。`<team>` はチーム名だけに置き換え、次の応答が 200 になることを確認します。
 
-1. 運営画面のホスト(例 `desk.example.com`)に、Zero Trust の Self-hosted application を作ります。Worker はまだなくてかまいません。アプリの Application Audience (AUD) とチーム名(チームのドメイン `チーム名.cloudflareaccess.com` の前の部分)を控えます。チーム名は、`curl -sS -o /dev/null -w '%{http_code}\n' https://チーム名.cloudflareaccess.com/cdn-cgi/access/certs` が 200 を返すことで確かめられます。
-2. 上のボタンを押し、複製先のリポジトリ名と Worker 名を決めます。設定画面で `ACCESS_TEAM`(チーム名)、`ACCESS_AUDIENCE`(AUD)、`SENDING_DOMAINS`(送信ドメイン)を入力します。この 3 つは Worker の secret として保存され、あとのデプロイで上書きされません。
-3. ビルドとデプロイの設定は、既定のまま使います。デプロイのたびに、`package.json` の `deploy` が、D1 のマイグレーションと `wrangler deploy` を順に行います。Dead Letter Queue(`helpdesk-dead-letters`)は、存在しなければ Cloudflare が作ります。[Dead Letter Queues](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/)
-4. 複製先のリポジトリの `wrangler.jsonc` に、運営画面のホストを `routes`、`workers_dev: false`、`preview_urls: false` で追加して push します。書き方は、次の節の例の `routes` などと同じです。`vars` の `ACCESS_TEAM`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は、手順 2 で secret として入れたので、書かないでください。同じ名前を `vars` に書くと、デプロイのときに、その名前の secret が削除されます。[secret と変数の移し替え](https://developers.cloudflare.com/workers/configuration/secrets/)
-5. 「送受信を設定する」と「最初の窓口を開設して確認する」へ進みます。
+   ```sh
+   curl -sS -o /dev/null -w '%{http_code}\n' 'https://<team>.cloudflareaccess.com/cdn-cgi/access/certs'
+   ```
 
-次の点は、まだ実際に押して確かめていません。最初にデプロイしたあとの結果を、このページに反映してください。
+2. 対象アカウントと初回デプロイの承認を確認してからボタンを押し、自分の GitHub アカウントに複製します。初期設定では `ACCESS_TEAM`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は空文字列です。Access の設定が揃うまで運営画面には入れません。
+3. 複製先をチェックアウトし、下の設定例に従って `cloudflare.config.ts` の 3 つのテキスト値と `domains` を編集します。これらはリポジトリに記録されます。秘密情報は入れません。
+4. 初回ビルドの結果と実際に接続された D1 の UUID を確認し、下記の手動マイグレーションを行います。設定変更を承認後にコミットして本番ブランチに push し、Workers Builds の SHA と結果を確認します。「送受信を設定する」「最初の窓口を開設して確認する」に進みます。
 
-- ビルドのトークンで、D1 のマイグレーションが通るか。Workers Builds が自動で作るトークンの権限は、アカウントの設定(読み取り)、Workers Scripts・KV・R2(編集)などで、D1 の編集は挙がっていません。`deploy` の最初の段階で失敗したら、「My Profile → API Tokens」で、そのトークンに D1 の編集を足してください。
-- `send_email` の binding を含む設定で、ボタンのデプロイが通るか。
-- 設定画面で、3 つの secret に `package.json` の説明が出るか。値を空のままにできるか。
-- pnpm 12.16.1 が Workers Builds で入るか。`package.json` の `packageManager` が、使う版の指定です。Node.js は、`.node-version` の 24 が公式にサポートされています。[ビルドイメージ](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/)
+### D1 のマイグレーションを手動で適用する
+
+ボタンからマイグレーションを実行するフックは公式手順にありません。[移行ガイド](https://developers.cloudflare.com/cf/wrangler/migrate/#d1-migrations)に従い、`migrations/` をコマンドで指定します。`DB` やデータベース名は使えません。導入先で cf にログインし、対象アカウントと D1 の UUID を確認してください。承認済みの push 済みコミットをクリーンな状態でチェックアウトし、依存関係を導入します。`D1_ID` にその UUID を設定して実行します。`--local` がないため本番の D1 が変わります。
+
+```sh
+pnpm exec cf d1 migrations apply "${D1_ID:?}" --dir migrations
+```
+
+### まだ確かめていない
+
+- ボタンでの複製から本番反映までの動作、Workers Builds での Node.js 24 と pnpm 12.16.1 の導入、設定画面で入力を求められないこと。
+- 初回ビルドの権限、名前付きの D1・R2・Queues と Dead Letter Queue の作成・再利用、送信用 `EMAIL` の接続。作成されない場合は下記の手動手順で不足分を用意します。
+- 実アカウントでの D1 の手動適用、更新時の再デプロイ、ドメインと Access の連携、受信、送信、メールソフトでの表示。
 
 ### ボタンで始めたあとに、更新する
 
-複製先のリポジトリは、GitHub の fork ではなく、コピーです。「Sync fork」は使えないので、このリポジトリを `upstream` として、自分で取り込みます。複製先のリポジトリで、次を実行します。
+複製先は独立したコピーです。初回だけ `git remote add` で配布元を登録します。
 
 ```sh
 git remote add upstream https://github.com/piconic-ai/helpdesk.git
 git fetch upstream
 git log --oneline HEAD..upstream/main
-git diff --stat HEAD...upstream/main -- migrations wrangler.jsonc package.json
+git diff --stat HEAD...upstream/main -- migrations cloudflare.config.ts package.json
 ```
 
-1. 取り込む変更と、新しいマイグレーション(`migrations/`)を読みます。マイグレーションは、デプロイのたびに、順に自動で当たります。
-2. D1 の復旧点を控えます。`pnpm exec wrangler d1 time-travel info <データベース名>` で確かめられます。Worker は前のバージョンに戻せますが、マイグレーションを当てた D1 は戻りません。戻すときは Time Travel を使います。[D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
-3. `git merge upstream/main` で取り込みます。衝突は、自分で足した `routes` などがある `wrangler.jsonc` に出やすいです。自分の設定を残してください。
-4. 手元で `pnpm install --frozen-lockfile` と `pnpm build` が通ることを確かめます。
-5. 本番のブランチに push します。Workers Builds が、`package.json` の `deploy` に従って、マイグレーションとデプロイを行います。ダッシュボードのビルドの記録で、成功を確かめます。
-6. 窓口を 1 つ選び、受信箱が開くことと、外部の検証用メールが 1 件届くことを確かめます。
-
-手順 3 で自分の設定を変えたときは、変えた内容もコミットに含まれます。`ACCESS_TEAM`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は secret なので、更新では変わりません。
-
-手でリソースを作りたい場合は、次の手順を使います。
+1. 新しい SQL と稼働中の Worker の互換性を確認し、[D1 の復旧点](https://developers.cloudflare.com/d1/reference/time-travel/)を控えます。Worker のロールバックでは D1 は戻りません。
+2. 更新用ブランチで `git merge upstream/main` を実行し、複製先の 3 つの値、`domains` とリソースの接続先を残します。`pnpm install --frozen-lockfile` と `pnpm build` を実行します。
+3. 変更をコミットして更新用ブランチに push します。承認後、その SHA のクリーンなチェックアウトから上の手動手順で新しい SQL を適用します。旧版と互換性がない場合は先に停止時間を設けます。
+4. 本番ブランチへの反映で Workers Builds が起動します。SHA、ビルドとデプロイの結果、受信箱の表示と検証メールの到着を確認します。
 
 ## 本番用のリソースと Access を準備する
 
-自分の fork をチェックアウトし、`origin` が自分のデプロイ用リポジトリを指すことを確認します。以下は導入先で実施する手順です。新規アカウントで、Wrangler が表示するアカウントを確かめてから実行してください。既存リソースを再利用する場合は、その名前と ID を設定します。
+手動導入では自分の fork を使います。導入先でログインし、アカウントと作成の承認を確認してから、不足するリソースだけを作成します。
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec wrangler login
-pnpm exec wrangler whoami
-pnpm exec wrangler d1 create helpdesk --no-update-config
-pnpm exec wrangler r2 bucket create helpdesk-mail --no-update-config
-pnpm exec wrangler queues create helpdesk-jobs
-pnpm exec wrangler queues create helpdesk-dead-letters
+pnpm exec cf auth login
+pnpm exec cf auth whoami
+pnpm exec cf d1 create --name helpdesk
+pnpm exec cf r2 buckets create --name helpdesk-mail
+pnpm exec cf queues create --queue-name helpdesk-jobs
+pnpm exec cf queues create --queue-name helpdesk-dead-letters
 ```
 
-`wrangler.jsonc` の既存の binding を次の対応に合わせます。D1 の `database_id` は作成時に表示された UUID に差し替えてください。
+手動作成した D1 は自分の fork の `bindings.d1` に `id` として UUID を指定し、同じ値を端末の `D1_ID` に設定します。配布元には ID を追加しません。
 
 | binding | 接続先と役割 |
 | --- | --- |
 | `DB` | D1 `helpdesk`。マイグレーションは `migrations` |
 | `RAW` | R2 `helpdesk-mail`。元メール・添付 |
 | `JOBS` | Queues `helpdesk-jobs`。consumer の失敗が続いたジョブは `helpdesk-dead-letters` |
-| `EMAIL` | `send_email` の送信 binding |
-| `ASSETS` | `./public` の画面と静的ファイル。認証を通すため `run_worker_first` を有効にする |
+| `EMAIL` | `bindings.sendEmail()` の送信 binding |
+| `ASSETS` | `./public` の画面と静的ファイル。認証を通すため `runWorkerFirst` を有効にする |
 | `AI` | チャット拡張を有効にする場合に Workers AI を接続 |
 
 Zero Trust の Access で運営画面のホスト全体を対象に Self-hosted application を作り、初回セットアップ担当者だけを許可する Allow ポリシーを設定します。アプリの Application Audience (AUD) とチーム名を控えます。Worker はリクエストの JWT について署名、発行者と対象アプリを検証します。[Self-hosted application の設定](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)・[Access JWT の検証](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
 
-次は `wrangler.jsonc` のトップレベルに追加するキーの例です。実際のチーム名、AUD、DNS 名に置き換えてください。本番環境の設定から開発用の `LOCAL_OPERATOR` を取り除きます。`SENDING_DOMAINS` には送信を有効にした窓口のドメインをカンマ区切りで指定します。Cron と Queues の consumer は配布設定を引き継ぎます。
+複製先の `cloudflare.config.ts` の `worker` で `domains: ['desk.example.com']`、`workersDev: false`、`previewUrls: false` を指定します。`worker.env` では次の 3 行の値だけを置き換えます。チーム名には URL やドメインを含めません。送信ドメインが複数ある場合はカンマで区切ります。`ENVIRONMENT` は `production` のままにします。
 
-```json
-{
-  "routes": [{ "pattern": "desk.example.com", "custom_domain": true }],
-  "workers_dev": false,
-  "preview_urls": false,
-  "vars": {
-    "ENVIRONMENT": "production",
-    "ACCESS_TEAM": "your-team",
-    "ACCESS_AUDIENCE": "replace-with-your-application-aud",
-    "SENDING_DOMAINS": "mail.example.com"
-  }
-}
+```ts
+ACCESS_TEAM: bindings.text('your-team'),
+ACCESS_AUDIENCE: bindings.text('your-application-aud'),
+SENDING_DOMAINS: bindings.text('mail.example.com'),
 ```
 
 CLI・MCP を使う場合は、`/api/*` と `/mcp` にパスを限定した Access アプリの Bypass ポリシーを作り、Worker の Bearer トークン認証へ通します。公開フォームやヘルプを提供する場合は、使う拡張の公開 URL、ヘルプの入口 `/help/`、アイコン `/help/product-icon/*`、静的ファイルの `/styles.css`、`/ui/*`、`/components/*` をパス限定の例外にします。埋め込みチャットを使う場合は `/widget.js` も公開します。運営画面・設定・トークン発行の URL は運営者だけに許可します。[CLI と MCP の認証](machine-access.md)・[Access のパスの優先順位](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)
@@ -165,7 +162,7 @@ CLI・MCP を使う場合は、`/api/*` と `/mcp` にパスを限定した Acce
 ```sh
 git remote get-url origin
 git diff --check
-git add wrangler.jsonc helpdesk.config.ts
+git add cloudflare.config.ts helpdesk.config.ts
 git diff --cached
 git commit -m "Configure helpdesk for our domain"
 ```
@@ -189,14 +186,14 @@ test -z "$(git status --porcelain)"
 printf 'Verified pushed commit %s\n' "$release_sha"
 ```
 
-デプロイ担当者が SHA、対象アカウント、D1 のマイグレーション内容を確認し、本番反映を承認してから、**同じ端末・同じ worktree** で実行します。Wrangler が出力する Worker の URL と Version ID、push 結果、SHA、最後の作業ツリー状態を運用記録に残します。
+デプロイ担当者が SHA、対象アカウント、D1 のマイグレーション内容を確認し、本番反映を承認してから、**同じ端末・同じ worktree** で実行します。cf が出力する Worker の URL と Version ID、push 結果、SHA、最後の作業ツリー状態を運用記録に残します。
 
 ```sh
 test "$(git rev-parse HEAD)" = "$release_sha"
 test -z "$(git status --porcelain)"
-pnpm exec wrangler whoami
-pnpm exec wrangler d1 migrations apply DB --remote
-pnpm exec wrangler deploy
+pnpm exec cf auth whoami
+pnpm exec cf d1 migrations apply "${D1_ID:?}" --dir migrations
+pnpm exec cf deploy --prebuilt
 git rev-parse HEAD
 git status --short --branch
 ```

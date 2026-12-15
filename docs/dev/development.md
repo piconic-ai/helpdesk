@@ -15,12 +15,16 @@ Slide と Desk の窓口に加え、開催年別のカンファレンスが登�
 
 Node.js 24 と pnpm 12.16.1 を使います。リポジトリのルートで次を実行してください。
 
+このプロジェクトは Node.js 24 を使います（cf は 22.18 以上が必要で、Bun は使えません）。`cf dev` の既定の `development` モードでのみ、Vite の開発サーバーが `ENVIRONMENT=local`、`LOCAL_OPERATOR=operator@example.com`、`SENDING_DOMAINS=example.com` を設定します。次の UUID は開発用 D1 の固定値です。必ず `--local` を付けてください。
+
+`pnpm build` は `cf build` を呼び、画面、CSS、Worker を生成します。`pnpm cf-typegen` は型定義を更新します。全体の型検査は CI で実行します。
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
-pnpm exec wrangler d1 migrations apply DB --local
+pnpm exec cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir migrations
 pnpm build
-pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8787 --var ENVIRONMENT:local --var LOCAL_OPERATOR:operator@example.com --var SENDING_DOMAINS:example.com
+pnpm dev
 ```
 
 ## 受信から完了まで
@@ -45,9 +49,9 @@ pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8787 --var ENVIRONMENT:loca
 
 7. **完了にする** を押すと、既定の受信箱から会話が消えます。サイドバーの **完了** を開くと、完了済みの会話を確認できます。
 
-開発用の固定運営者はループバックだけで使用します。Wrangler は D1 と R2 の状態を `.wrangler/state` に保存します。同じメールを再投入すると再配送として扱います。新しい会話を試すときは、例を別ファイルに複製し、Message-ID を変えてください。
+開発用の固定運営者はループバックだけで使用します。cf は D1 と R2 の状態を `.cloudflare/state/v3` に保存します。同じメールを再投入すると再配送として扱います。新しい会話を試すときは、例を別ファイルに複製し、Message-ID を変えてください。
 
-この手順の自動テストは、一時ディレクトリに DB を作成して Chromium で操作します。受信には Wrangler のローカルメール入口を使い、送信はローカルに記録されます。受信者のメールソフトへの到達性とスレッド表示は、本番用の窓口で人が確認します。
+この手順の自動テストは、一時ディレクトリに DB を作成して Chromium で操作します。受信には cf のローカルメール入口を使い、送信はローカルに記録されます。受信者のメールソフトへの到達性とスレッド表示は、本番用の窓口で人が確認します。
 
 ```sh
 pnpm exec vitest run tests/mail-flow.test.ts

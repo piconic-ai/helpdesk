@@ -341,7 +341,7 @@ it('F20-AC2 doctor reports a missing Worker binding through its normal CLI entry
     await expect(cli(read, 'doctor')).rejects.toMatchObject({
       code: 1,
       stderr: expect.stringContaining(
-        "Configure the ASSETS binding in Wrangler's assets.",
+        'Configure the ASSETS binding in cloudflare.config.ts with bindings.assets().',
       ),
     })
   } finally {

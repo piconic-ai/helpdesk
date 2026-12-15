@@ -1,75 +1,80 @@
 import { extensionModeSQL } from './extension-mode'
-import { execFile } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium, type Page } from 'playwright'
-import { afterAll, beforeAll, expect, test } from 'vitest'
-import { unstable_dev, type Unstable_DevWorker } from 'wrangler'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
 
 let state: string
-let server: Unstable_DevWorker
+let server: ChildProcess
 let origin: string
+const cf = resolve('node_modules/.bin/cf')
+const database = '00000000-0000-4000-8000-000000000001'
 beforeAll(async () => {
   state = await mkdtemp(join(tmpdir(), 'helpdesk-mail-flow-'))
-  await promisify(execFile)(
-    process.execPath,
-    [
-      resolve('node_modules/wrangler/bin/wrangler.js'),
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      state,
-    ],
-    { env: { ...process.env, CI: 'true' } },
+  const env = { ...process.env, CI: 'true', HELPDESK_TEST_STATE: state }
+  const local = ['--local', '--persist-to', state]
+  const run = promisify(execFile)
+  await run(
+    cf,
+    ['d1', 'migrations', 'apply', database, '--dir', 'migrations', ...local],
+    { env },
   )
   const config = extensionModeSQL(
     process.env.HELPDESK_TEST_EXTENSIONS,
     'operator@example.com',
   )
   if (config.length)
-    await promisify(execFile)(
-      process.execPath,
-      [
-        resolve('node_modules/wrangler/bin/wrangler.js'),
-        'd1',
-        'execute',
-        'DB',
-        '--local',
-        '--persist-to',
-        state,
-        '--command',
-        config.join(';'),
-      ],
-      { env: { ...process.env, CI: 'true' } },
+    await run(
+      cf,
+      ['d1', 'raw', database, ...local, '--sql', config.join(';')],
+      { env },
     )
-  server = await unstable_dev(
-    process.env.HELPDESK_TEST_EXTENSIONS === 'on'
-      ? 'tests/mail-flow-worker.ts'
-      : 'worker.ts',
+
+  const listener = createServer().listen(0, '127.0.0.1')
+  await once(listener, 'listening')
+  const address = listener.address()
+  listener.close()
+  if (!address || typeof address === 'string')
+    throw new Error('Missing test port')
+  origin = 'http://127.0.0.1:' + address.port
+  server = spawn(
+    cf,
+    [
+      'dev',
+      '--',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(address.port),
+      '--strictPort',
+    ],
     {
-      config: 'wrangler.jsonc',
-      local: true,
-      ip: '127.0.0.1',
-      port: 0,
-      inspectorPort: 0,
-      persistTo: state,
-      vars: { ENVIRONMENT: 'local', LOCAL_OPERATOR: 'operator@example.com' },
-      experimental: {
-        disableDevRegistry: true,
-        disableExperimentalWarning: true,
-        watch: false,
-      },
+      env,
+      detached: true,
+      stdio: 'inherit',
     },
   )
-  origin = 'http://127.0.0.1:' + server.port
+  // expect.poll only works inside a test; this runs in beforeAll.
+  await vi.waitFor(
+    async () => {
+      if (server.exitCode !== null) throw new Error('cf dev exited')
+      const response = await fetch(origin + '/styles.css')
+      if (!response.ok) throw new Error('cf dev is not ready')
+    },
+    { timeout: 45000, interval: 250 },
+  )
 }, 60_000)
 afterAll(async () => {
-  await server?.stop()
+  if (server?.pid && server.exitCode === null) {
+    const exited = once(server, 'exit')
+    process.kill(-server.pid, 'SIGTERM')
+    await exited
+  }
   if (state) await rm(state, { recursive: true, force: true })
 })
 

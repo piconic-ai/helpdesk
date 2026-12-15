@@ -6,7 +6,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk)
 
-ボタンを押すと、このリポジトリがあなたの GitHub アカウントに複製され、Worker・D1・R2・Queues があなたの Cloudflare アカウントに作られます。Cloudflare Access と窓口のドメインは手で設定します。先に[ボタンで始める手順](docs/dev/self-hosting.md#deploy-to-cloudflare-ボタンで始める)を読んでください。
+ボタンはリポジトリを複製し、設定値を尋ねずに `cf build` と `cf deploy --prebuilt` を実行します。複製先の `cloudflare.config.ts` で 3 つのテキスト値と `domains` を編集し、D1 のマイグレーション、Access、メールを手動で設定します。先に[手順と未確認事項](docs/dev/self-hosting.md#deploy-to-cloudflare-ボタンで始める)をお読みください。
 
 まずローカルでサンプルメールを受信して返信を試してください。自分の Cloudflare アカウントで使う場合は、セルフホストの手順に沿って窓口のドメインと Access を設定します。
 

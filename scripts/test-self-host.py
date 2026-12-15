@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / 'docs/dev/self-hosting.md'
 SOURCES = ['cli', 'components', 'migrations', 'src', 'tests/fixtures', 'public',
            'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json',
-           'vite.config.ts', 'uno.config.ts', 'helpdesk.config.ts', 'worker.ts', 'wrangler.jsonc']
+           'vite.components.ts', 'vite.config.ts', 'uno.config.ts', 'helpdesk.config.ts', 'worker.ts', 'cloudflare.config.ts']
 
 
 def copy_sources(dest):
@@ -38,7 +38,7 @@ def wait_for_server(process, origin):
                     return
         except (URLError, TimeoutError):
             time.sleep(0.2)
-    raise RuntimeError('Local Wrangler did not start')
+    raise RuntimeError('Local cf dev did not start')
 
 
 def verify_export(dest):
@@ -59,8 +59,7 @@ def run(dest):
         port = listener.getsockname()[1]
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(('CLOUDFLARE_', 'HELPDESK_', 'CF_API_'))}
-    env.update(CI='true', HELPDESK_PORT=str(port), WRANGLER_SEND_METRICS='false',
-               WRANGLER_LOG_PATH=str(dest / 'wrangler.log'))
+    env.update(CI='true', HELPDESK_PORT=str(port))
     shell = ['bash', '-euo', 'pipefail', '-c']
     subprocess.run([*shell, blocks['install']], cwd=dest, env=env, check=True, timeout=300)
     with (dest / 'server.log').open('w+') as log:

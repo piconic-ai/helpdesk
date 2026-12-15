@@ -6,7 +6,7 @@ An operator can turn a conversation into a GitHub issue, publish help articles, 
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk)
 
-The button copies this repository to your GitHub account and deploys the Worker, D1, R2 and Queues to your Cloudflare account. Cloudflare Access and the mail domain are still set up by hand; read [Deploy with the button](docs/dev/self-hosting.md#deploy-to-cloudflare-ボタンで始める) first.
+The button clones this repository and runs `cf build` and `cf deploy --prebuilt` without prompting for bindings. Set the three text values and `domains` in the clone’s `cloudflare.config.ts`, apply D1 migrations manually, and configure Access and email. Read [the setup steps and unverified items](docs/dev/self-hosting.md#deploy-to-cloudflare-ボタンで始める) first.
 
 Start with the local walkthrough, then follow the self-hosting guide to connect a domain and protect the operator inbox with Cloudflare Access. The setup and development guides are in Japanese.
 

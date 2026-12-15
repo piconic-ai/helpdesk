@@ -3,9 +3,8 @@ public/components/
 public/uno.css
 dist/
 coverage/
-.wrangler/
+.cloudflare/
 .dev.vars*
-!.dev.vars.example
 .env*
 !.env.example
 .audit/
