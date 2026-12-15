@@ -11,7 +11,7 @@ export function ticketReference(prefix: TicketPrefix, number: number) {
   return prefix + '-' + number
 }
 
-export const ticketSubjectTag = /\[(?:#|([A-Z]{2,5})-)([1-9]\d*)\]/
+export { ticketSubjectTag } from './ticket-subject'
 
 // Prefer a prefix that still resembles the one the operator entered.
 export function availablePrefix(

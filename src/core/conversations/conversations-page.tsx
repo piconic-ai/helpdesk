@@ -418,7 +418,11 @@ function threadAttributes(
         product={{ id: c.product, name: productName }}
         size="heading"
       />
-      {channelIcon(c.origin)}
+      {c.origin === 'operator' ? (
+        <span>運営から始めた</span>
+      ) : (
+        channelIcon(c.origin)
+      )}
       <div
         data-thread-part="status"
         data-version={c.kind + '/' + c.status.kind}

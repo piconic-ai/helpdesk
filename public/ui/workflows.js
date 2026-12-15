@@ -115,6 +115,11 @@ function submissionDetails(form, trigger) {
     document.querySelector('.composer')?.dataset.contact ||
     document.querySelector('.thread-header')?.dataset.contact
   const label = trigger?.textContent.trim() || '実行する'
+  if (action === '/new')
+    return [
+      label,
+      form.elements.contact.value + ' に送信し、新しい会話を始めます。',
+    ]
   if (action === '/actions/approve')
     return [
       label,

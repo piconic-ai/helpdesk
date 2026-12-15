@@ -63,7 +63,7 @@ function queueEntry(db: D1Database, id: string, attempt: string, now: number) {
     WHERE m.id=? AND changes()=1`)
     .bind(attempt, now, id)
 }
-function queueWrites(db: D1Database, input: Enqueue, attempt: string) {
+export function queueWrites(db: D1Database, input: Enqueue, attempt: string) {
   return [
     queueEntry(db, input.id, attempt, input.now),
     event(db, 'reply_queued', input, hasAttempt, attempt),
@@ -98,13 +98,14 @@ function statusWrites(db: D1Database, input: Enqueue, attempt: string) {
   ]
 }
 
-export async function insertReply(db: D1Database, input: Submission) {
-  const parent = threadSchema
-    .nullable()
-    .parse(await db.prepare(threadSql).bind(input.number).first())
-  const insert = db
+export function replyStatement(
+  db: D1Database,
+  input: Omit<Submission, 'number'> & { number: number | null },
+  parent: z.infer<typeof threadSchema> | null,
+) {
+  return db
     .prepare(`INSERT INTO messages(id,number,kind,body,actor,created_at,delivery,approval,in_reply_to,refs)
-    SELECT ?,number,'outbound',?,?,?,?,?,?,? FROM conversations WHERE number=? AND kind='inquiry' AND status IN ('open','pending') RETURNING id`)
+    SELECT ?,number,'outbound',?,?,?,?,?,?,? FROM conversations WHERE number=coalesce(?,last_insert_rowid()) AND kind='inquiry' AND status IN ('open','pending') RETURNING id`)
     .bind(
       input.id,
       input.body,
@@ -116,6 +117,13 @@ export async function insertReply(db: D1Database, input: Submission) {
       parent?.refs ?? null,
       input.number,
     )
+}
+
+export async function insertReply(db: D1Database, input: Submission) {
+  const parent = threadSchema
+    .nullable()
+    .parse(await db.prepare(threadSql).bind(input.number).first())
+  const insert = replyStatement(db, input, parent)
   const more = input.approval
     ? queueWrites(
         db,
@@ -207,6 +215,7 @@ const claimSchema = replyEnvelopeSchema.extend({
     .string()
     .transform((value) => approvalSchema.parse(JSON.parse(value))),
   attempt: z.string().min(1),
+  opening: z.number().transform(Boolean),
   automatic: z.number().transform(Boolean),
   recipientAllowed: z.number().transform(Boolean),
 })
@@ -217,7 +226,11 @@ export async function claim(db: D1Database, id: string, now: number) {
       (SELECT id FROM messages WHERE id=? AND kind='outbound' AND delivery='queued' AND approval IS NOT NULL)`)
       .bind(now, id, now, id),
     db
-      .prepare(`SELECT c.product,c.mailbox,o.sender_name AS senderName,o.operator_name AS operatorName,coalesce(s.operator_recipient,c.contact) AS contact,c.reference,c.subject,m.body,m.in_reply_to,m.refs,m.actor,m.approval,o.attempt,(s.message IS NOT NULL) AS automatic, (s.operator_recipient IS NULL OR EXISTS(SELECT 1 FROM product_members pm WHERE pm.product=c.product AND pm.email=s.operator_recipient)) AS recipientAllowed
+      .prepare(`SELECT c.product,c.mailbox,o.sender_name AS senderName,o.operator_name AS operatorName,coalesce(s.operator_recipient,c.contact) AS contact,c.reference,c.subject,m.body,m.in_reply_to,m.refs,m.actor,m.approval,o.attempt,(s.message IS NOT NULL) AS automatic, (s.operator_recipient IS NULL OR EXISTS(SELECT 1 FROM product_members pm WHERE pm.product=c.product AND pm.email=s.operator_recipient)) AS recipientAllowed,
+      (c.origin='operator' AND NOT EXISTS (
+        SELECT 1 FROM messages earlier WHERE earlier.number=m.number AND earlier.kind IN ('inbound','outbound')
+          AND (earlier.created_at,earlier.rowid)<(m.created_at,m.rowid)
+      )) AS opening
       FROM messages m JOIN referenced_conversations c ON c.number=m.number JOIN outbox o ON o.message=m.id LEFT JOIN standing_messages s ON s.message=m.id WHERE m.id=?`)
       .bind(id),
   ])

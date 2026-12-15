@@ -1,9 +1,12 @@
 import { z } from 'zod'
-import { ticketSubjectTag } from '../conversations/ticket-reference'
 import { addressSchema } from '../conversations/state'
+import { replySubject } from '../conversations/ticket-subject'
+
+export { replySubject }
 
 export const replyEnvelopeSchema = z.object({
   mailbox: addressSchema,
+  opening: z.boolean().optional(),
   senderName: z.string().nullish(),
   operatorName: z.string().nullish(),
   contact: addressSchema,
@@ -15,15 +18,6 @@ export const replyEnvelopeSchema = z.object({
 })
 
 export type ReplyEnvelope = z.infer<typeof replyEnvelopeSchema>
-
-export function replySubject(subject: string, reference: string) {
-  const clean = subject
-    .replace(/[\r\n]+/g, ' ')
-    .replace(new RegExp(ticketSubjectTag.source, 'g'), '')
-    .replace(/^re:\s*/i, '')
-    .trim()
-  return `Re: ${clean} [${reference}]`
-}
 
 export function senderLabel(
   productName?: string | null,
@@ -62,7 +56,7 @@ export function composeReply(reply: ReplyEnvelope) {
   return {
     from: name ? { name, email: reply.mailbox } : reply.mailbox,
     to: reply.contact,
-    subject: replySubject(reply.subject, reply.reference),
+    subject: replySubject(reply.subject, reply.reference, reply.opening),
     text: reply.body,
     headers,
   }

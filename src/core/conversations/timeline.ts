@@ -2,6 +2,7 @@ import type { Conversation } from './state'
 import { z } from 'zod'
 
 const payload = z.object({
+  origin: z.string().optional(),
   from: z.string().optional(),
   to: z.string().nullable().optional(),
   name: z.string().optional(),
@@ -23,9 +24,13 @@ export function timelineChange(
   operators: readonly { email: string; displayName: string }[],
 ) {
   if (
-    !['status_changed', 'assigned', 'label_changed', 'rules.applied'].includes(
-      event.kind,
-    )
+    ![
+      'conversation_opened',
+      'status_changed',
+      'assigned',
+      'label_changed',
+      'rules.applied',
+    ].includes(event.kind)
   )
     return
   let fields
@@ -37,6 +42,8 @@ export function timelineChange(
   const person = (email: string) =>
     operators.find((person) => person.email === email)?.displayName || email
   switch (event.kind) {
+    case 'conversation_opened':
+      return fields.origin === 'operator' ? 'が会話を始めました' : undefined
     case 'status_changed':
       return (
         '状態を変更　' +
