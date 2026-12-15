@@ -4,6 +4,7 @@
 - GitHub Issue の本文は確認済みの要約と問い合わせ番号を載せる。既存 Issue との紐づけは運営画面で保持する。
 - 初回の運営者登録と権限の決定は同じ SQL 文で行う。Access の発行元、宛先、署名、有効期限とメールアドレスを検証する。[Access JWT の検証](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
 - 送信結果の Message-ID を保存し、返信には元メールの In-Reply-To と References を設定する。Cloudflare が受理したか不明な送信を自動で再試行すると二重送信になり得るため、確実に失敗した送信だけを再送対象とする。[送信 API](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/)・[ヘッダー](https://developers.cloudflare.com/email-service/reference/headers/)
+- 会話の始まり方に `operator`(運営から始めた)を加える(F21)。いまの核は、相手から届いた連絡でだけ会話が始まると想定していた。運営から始めた会話は、最初のメッセージが送信で、状態は「返信待ち」から始まり、相手の返事で「未対応」になる。宛先は 1 人で、返事の結び付けは、差出人と窓口の一致を求める既存の決まりのままにする。まとめて始める機能は、登録者が少ないあいだは作らない(2026-12-15)。
 
 - Workers 上で postal-mime の解析と mimetext の MIME 組み立てを確認した。本番の送信は構造化 binding に本文を渡し、サービスに MIME の生成を委ねる。受信は先に原文を非公開の R2 に置き、キューで解析する。[受信ハンドラー](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/)・[R2 の API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)・[キューの再配送](https://developers.cloudflare.com/queues/configuration/batching-retries/)・[D1 の batch](https://developers.cloudflare.com/d1/worker-api/d1-database/)
 - 保存期間は既定で無期限とし、検索は件名・相手・本文の部分一致を採用した。本文と添付を削除する際は R2 のキーを D1 に一時記録し、中断後は定期処理から削除を再開する。
