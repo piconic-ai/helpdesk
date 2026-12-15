@@ -154,17 +154,23 @@ async function renderOpening(
 ) {
   const frame = await consoleFrame(c.env, ctx.operator, '/new', {}, ctx.now)
   const projects = await openingProjects(ctx, frame)
-  const product = projects.some((p) => p.id === draft.product)
-    ? draft.product
-    : reason
-      ? ''
-      : (projects[0]?.id ?? '')
+  const chosen = projects.some((p) => p.id === draft.product)
+  const product = chosen ? draft.product : reason ? '' : (projects[0]?.id ?? '')
+  // Without an explicit choice the browser may prefer the project the operator
+  // opened last; the first project stays as the fallback.
+  const remembered = !chosen && !reason
   const id =
     reason === 'id_conflict' || !z.uuid().safeParse(draft.id).success
       ? ctx.uuid()
       : draft.id
   return c.render(
-    newConversationPage(frame, projects, { ...draft, id, product }, reason),
+    newConversationPage(
+      frame,
+      projects,
+      { ...draft, id, product },
+      reason,
+      remembered,
+    ),
   )
 }
 app.get('/new', (c) => {

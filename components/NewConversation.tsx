@@ -1,8 +1,12 @@
 'use client'
 
-import { createMemo, createSignal } from '@barefootjs/client'
+import { createMemo, createSignal, onMount } from '@barefootjs/client'
 import type { Child } from 'hono/jsx'
 import { replySubject } from '../src/core/conversations/ticket-subject'
+import {
+  recentProjectsKeyPrefix,
+  rememberedProject,
+} from '../src/core/outbound/remembered-project'
 import type {
   OpeningDraft,
   openingProjects,
@@ -12,6 +16,8 @@ interface NewConversationProps {
   children: Child
   projects: Awaited<ReturnType<typeof openingProjects>>
   draft: OpeningDraft
+  // True when the server only guessed the project, so the browser may replace it.
+  remembered: boolean
   errorField: string
   error: string
 }
@@ -35,6 +41,26 @@ export function NewConversation(props: NewConversationProps) {
   const title = createMemo(() =>
     replySubject(subject().trim(), (project()?.prefix ?? '') + '-…', true),
   )
+
+  onMount(() => {
+    if (!props.remembered) return
+    const owner = document.querySelector(
+      '[data-project-history]',
+    ) as HTMLElement | null
+    if (!owner?.dataset.projectHistory) return
+    let stored: string | null = null
+    try {
+      stored = localStorage.getItem(
+        recentProjectsKeyPrefix + owner.dataset.projectHistory,
+      )
+    } catch {}
+    const id = rememberedProject(
+      stored,
+      props.projects.map((p) => p.id),
+    )
+    if (!id) return
+    setProduct(id)
+  })
 
   return (
     <form
@@ -64,15 +90,11 @@ export function NewConversation(props: NewConversationProps) {
           aria-invalid={props.errorField === 'product'}
           onChange={(event) => setProduct(event.target.value)}
         >
-          <option value="" disabled selected={!props.draft.product}>
+          <option value="" disabled selected={!product()}>
             プロジェクトを選択
           </option>
           {props.projects.map((p) => (
-            <option
-              key={p.id}
-              value={p.id}
-              selected={p.id === props.draft.product}
-            >
+            <option key={p.id} value={p.id} selected={p.id === product()}>
               {p.name}
             </option>
           ))}

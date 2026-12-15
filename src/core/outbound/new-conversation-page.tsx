@@ -51,6 +51,7 @@ export function newConversationPage(
   projects: Awaited<ReturnType<typeof openingProjects>>,
   draft: OpeningDraft,
   reason?: StartConversationError['reason'],
+  remembered = false,
 ) {
   const title = '新しい会話'
   const [field, message] = reason ? errors[reason] : ['', '']
@@ -60,6 +61,7 @@ export function newConversationPage(
       <NewConversation
         projects={projects}
         draft={draft}
+        remembered={remembered}
         errorField={field}
         error={message}
       >

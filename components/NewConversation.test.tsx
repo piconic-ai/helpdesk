@@ -22,6 +22,7 @@ it('F21-AC4 Given a restored draft when rendering the preview then the selected 
           delay: 30,
         },
       ]}
+      remembered={false}
       errorField=""
       error=""
     >
