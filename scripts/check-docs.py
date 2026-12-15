@@ -110,7 +110,41 @@ def check_host_tools(guide):
             errors.append(f'self-hosting.md: unknown script: {file}')
 
 
+def check_deploy_button():
+    config = json.loads(re.sub(r',\s*(?=[}\]])', '', (ROOT / 'wrangler.jsonc').read_text()))
+    package = json.loads((ROOT / 'package.json').read_text())
+    env = (ROOT / 'src/core/settings/bindings.d.ts').read_text()
+    d1, = config['d1_databases']
+    deploy = package['scripts'].get('deploy', '')
+    # The button runs `deploy`. Cloudflare creates the dead letter queue named in
+    # the consumer, so the script only migrates the configured binding on the
+    # remote database and deploys, and must not deploy after a failed migration.
+    expected = f"wrangler d1 migrations apply {d1['binding']} --remote && wrangler deploy"
+    if deploy != expected:
+        errors.append(f'package.json: deploy must be exactly: {expected}')
+    # The setup page asks for the names in .dev.vars.example and explains them
+    # with package.json "cloudflare.bindings".
+    template = (ROOT / '.dev.vars.example').read_text()
+    asked = set(re.findall(r'^([A-Z][A-Z0-9_]*)=', template, re.M))
+    described = set(package.get('cloudflare', {}).get('bindings', {}))
+    if asked != described:
+        errors.append(f'.dev.vars.example and package.json cloudflare.bindings differ: {asked ^ described}')
+    for name in sorted(asked):
+        if not re.search(r'^\s+' + name + r'\??:', env, re.M):
+            errors.append(f'.dev.vars.example: unknown Worker variable: {name}')
+        if name in config.get('vars', {}):
+            errors.append(f'wrangler.jsonc: {name} is a secret on the button path; remove it from vars')
+    node = (ROOT / '.node-version').read_text().strip()
+    if package['engines']['node'] != node + '.x':
+        errors.append(f".node-version ({node}) must match package.json engines ({package['engines']['node']})")
+    url = 'https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk'
+    for page in ['README.md', 'README.ja.md', 'docs/dev/self-hosting.md']:
+        if url not in (ROOT / page).read_text():
+            errors.append(f'{page}: Deploy to Cloudflare button is missing')
+
+
 check_self_hosting()
+check_deploy_button()
 if errors:
     raise SystemExit('\n'.join(errors))
 print(f'機能 {len(features)} 件、Markdown リンク、JSON、セルフホスト手順と設定を確認しました。')

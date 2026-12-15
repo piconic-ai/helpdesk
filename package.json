@@ -8,6 +8,7 @@
     "dev:widget": "pnpm build && node examples/widget/demo.mjs",
     "dev:demo": "pnpm build && node tests/ui/demo.mjs",
     "build": "vite build && unocss && wrangler deploy --dry-run --outdir dist/worker",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "format": "oxfmt --write .",
@@ -63,5 +64,18 @@
   },
   "bin": {
     "helpdesk": "./cli/helpdesk.mjs"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ACCESS_ISSUER": {
+        "description": "運営画面を守る Cloudflare Access の **チームのドメイン**。`https://<チーム名>.cloudflareaccess.com` の形で入れます。先に、運営画面のホストに Access の Self-hosted application を作っておきます。"
+      },
+      "ACCESS_AUDIENCE": {
+        "description": "その Access アプリの **Application Audience (AUD)**。アプリの概要に表示されます。Worker はこの値と一致しないリクエストを拒否します。"
+      },
+      "SENDING_DOMAINS": {
+        "description": "Email Sending を有効にした窓口のドメイン。複数あるときはカンマ区切りです。例: `mail.example.com`。"
+      }
+    }
   }
 }

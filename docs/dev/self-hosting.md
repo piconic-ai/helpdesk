@@ -64,6 +64,49 @@ python3 scripts/test-self-host.py
 
 既存のメールサーバーを使っている場合は、窓口専用のサブドメイン（例 `support@mail.example.com`）を選ぶと、既存のメール配送を維持できます。以下では運営画面を `desk.example.com`、送受信するドメインを `mail.example.com` とします。例を自分のドメインに置き換えてください。
 
+## Deploy to Cloudflare ボタンで始める
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk)
+
+ボタンは、次の手順のうち、リソースの作成とデプロイを代わりに行います。Cloudflare がこのリポジトリを自分の GitHub アカウントに複製し、`wrangler.jsonc` を読んで D1・R2・Queues を作り、Workers Builds でビルドして Worker をデプロイします。以後は、複製したリポジトリに push するたびに、同じ流れでデプロイされます。[Deploy to Cloudflare ボタン](https://developers.cloudflare.com/workers/platform/deploy-buttons/)
+
+ボタンでは終わらないものがあります。運営画面の Access、カスタムドメイン、メールの送受信、最初の窓口の登録です。Access の値が足りないか正しくないあいだ、Worker は運営者を決められず、運営画面にはだれも入れません。次の順に進めてください。
+
+1. 運営画面のホスト(例 `desk.example.com`)に、Zero Trust の Self-hosted application を作ります。Worker はまだなくてかまいません。アプリの Application Audience (AUD) とチームのドメインを控えます。
+2. 上のボタンを押し、複製先のリポジトリ名と Worker 名を決めます。設定画面で `ACCESS_ISSUER`(チームのドメイン)、`ACCESS_AUDIENCE`(AUD)、`SENDING_DOMAINS`(送信ドメイン)を入力します。この 3 つは Worker の secret として保存され、あとのデプロイで上書きされません。
+3. ビルドとデプロイの設定は、既定のまま使います。デプロイのたびに、`package.json` の `deploy` が、D1 のマイグレーションと `wrangler deploy` を順に行います。Dead Letter Queue(`helpdesk-dead-letters`)は、存在しなければ Cloudflare が作ります。[Dead Letter Queues](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/)
+4. 複製先のリポジトリの `wrangler.jsonc` に、運営画面のホストを `routes`、`workers_dev: false`、`preview_urls: false` で追加して push します。書き方は、次の節の例の `routes` などと同じです。`vars` の `ACCESS_ISSUER`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は、手順 2 で secret として入れたので、書かないでください。同じ名前を `vars` に書くと、デプロイのときに、その名前の secret が削除されます。[secret と変数の移し替え](https://developers.cloudflare.com/workers/configuration/secrets/)
+5. 「送受信を設定する」と「最初の窓口を開設して確認する」へ進みます。
+
+次の点は、まだ実際に押して確かめていません。最初にデプロイしたあとの結果を、このページに反映してください。
+
+- ビルドのトークンで、D1 のマイグレーションが通るか。Workers Builds が自動で作るトークンの権限は、アカウントの設定(読み取り)、Workers Scripts・KV・R2(編集)などで、D1 の編集は挙がっていません。`deploy` の最初の段階で失敗したら、「My Profile → API Tokens」で、そのトークンに D1 の編集を足してください。
+- `send_email` の binding を含む設定で、ボタンのデプロイが通るか。
+- 設定画面で、3 つの secret に `package.json` の説明が出るか。値を空のままにできるか。
+- pnpm 12.16.1 が Workers Builds で入るか。`package.json` の `packageManager` が、使う版の指定です。Node.js は、`.node-version` の 24 が公式にサポートされています。[ビルドイメージ](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/)
+
+### ボタンで始めたあとに、更新する
+
+複製先のリポジトリは、GitHub の fork ではなく、コピーです。「Sync fork」は使えないので、このリポジトリを `upstream` として、自分で取り込みます。複製先のリポジトリで、次を実行します。
+
+```sh
+git remote add upstream https://github.com/piconic-ai/helpdesk.git
+git fetch upstream
+git log --oneline HEAD..upstream/main
+git diff --stat HEAD...upstream/main -- migrations wrangler.jsonc package.json
+```
+
+1. 取り込む変更と、新しいマイグレーション(`migrations/`)を読みます。マイグレーションは、デプロイのたびに、順に自動で当たります。
+2. D1 の復旧点を控えます。`pnpm exec wrangler d1 time-travel info <データベース名>` で確かめられます。Worker は前のバージョンに戻せますが、マイグレーションを当てた D1 は戻りません。戻すときは Time Travel を使います。[D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
+3. `git merge upstream/main` で取り込みます。衝突は、自分で足した `routes` などがある `wrangler.jsonc` に出やすいです。自分の設定を残してください。
+4. 手元で `pnpm install --frozen-lockfile` と `pnpm build` が通ることを確かめます。
+5. 本番のブランチに push します。Workers Builds が、`package.json` の `deploy` に従って、マイグレーションとデプロイを行います。ダッシュボードのビルドの記録で、成功を確かめます。
+6. 窓口を 1 つ選び、受信箱が開くことと、外部の検証用メールが 1 件届くことを確かめます。
+
+手順 3 で自分の設定を変えたときは、変えた内容もコミットに含まれます。`ACCESS_ISSUER`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は secret なので、更新では変わりません。
+
+手でリソースを作りたい場合は、次の手順を使います。
+
 ## 本番用のリソースと Access を準備する
 
 自分の fork をチェックアウトし、`origin` が自分のデプロイ用リポジトリを指すことを確認します。以下は導入先で実施する手順です。新規アカウントで、Wrangler が表示するアカウントを確かめてから実行してください。既存リソースを再利用する場合は、その名前と ID を設定します。
