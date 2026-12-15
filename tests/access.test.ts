@@ -3,6 +3,7 @@ import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { accessEmail } from '../src/core/operators/access-client'
 import { currentOperator } from '../src/core/operators/access-usecase'
 import type { Bindings } from '../src/core/settings/bindings'
+import { testPlatform } from './platform'
 
 const issuer = 'https://helpdesk-unit.cloudflareaccess.com'
 const audience = 'helpdesk'
@@ -52,17 +53,48 @@ it.each([
   },
 )
 
-it.each([
-  ['unset', undefined],
-  ['a full URL', issuer],
-  ['a full domain', 'helpdesk-unit.cloudflareaccess.com'],
-])('F01-AC11: %s team name admits nobody', async (_name, teamName) => {
-  const token = await new SignJWT({ email: 'user@example.org' })
+let platform: Awaited<ReturnType<typeof testPlatform>>
+beforeAll(async () => {
+  platform = await testPlatform()
+})
+afterAll(() => platform.dispose())
+
+const operatorToken = () =>
+  new SignJWT({ email: 'user@example.org' })
     .setProtectedHeader({ alg: 'RS256', kid: 'team' })
     .setIssuer(issuer)
     .setAudience(audience)
     .setExpirationTime('1h')
     .sign(team.privateKey)
-  const env = { ACCESS_TEAM: teamName, ACCESS_AUDIENCE: audience } as Bindings
-  expect(await currentOperator(env, token)).toBeNull()
+
+it.each([
+  ['unset', undefined],
+  ['a full URL', issuer],
+  ['a full domain', 'helpdesk-unit.cloudflareaccess.com'],
+])('F01-AC11: %s team name admits nobody', async (_name, teamName) => {
+  const env = {
+    DB: platform.DB,
+    ACCESS_TEAM: teamName,
+    ACCESS_AUDIENCE: audience,
+  } as Bindings
+  expect(await currentOperator(env, await operatorToken())).toBeNull()
 })
+
+it('F01-AC11: an unset audience admits nobody', async () => {
+  const env = { DB: platform.DB, ACCESS_TEAM: 'helpdesk-unit' } as Bindings
+  expect(await currentOperator(env, await operatorToken())).toBeNull()
+})
+
+it.each(['helpdesk-unit', ' Helpdesk-Unit '])(
+  'F01-AC11: the team name %j admits an operator with a valid token',
+  async (teamName) => {
+    const env = {
+      DB: platform.DB,
+      ACCESS_TEAM: teamName,
+      ACCESS_AUDIENCE: audience,
+    } as Bindings
+    expect(await currentOperator(env, await operatorToken())).toMatchObject({
+      email: 'user@example.org',
+    })
+  },
+)

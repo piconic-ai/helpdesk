@@ -84,9 +84,11 @@ python3 scripts/test-self-host.py
 
 ### D1 のマイグレーションを手動で適用する
 
-ボタンからマイグレーションを実行するフックは公式手順にありません。[移行ガイド](https://developers.cloudflare.com/cf/wrangler/migrate/#d1-migrations)に従い、`migrations/` をコマンドで指定します。`DB` やデータベース名は使えません。導入先で cf にログインし、対象アカウントと D1 の UUID を確認してください。承認済みの push 済みコミットをクリーンな状態でチェックアウトし、依存関係を導入します。`D1_ID` にその UUID を設定して実行します。`--local` がないため本番の D1 が変わります。
+ボタンからマイグレーションを実行するフックは公式手順にありません。[移行ガイド](https://developers.cloudflare.com/cf/wrangler/migrate/#d1-migrations)に従い、`migrations/` をコマンドで指定します。`DB` やデータベース名は使えません。導入先で cf にログインし、対象アカウントを確認します。承認済みの push 済みコミットをクリーンな状態でチェックアウトし、依存関係を導入します。`cf d1 list` で、初回ビルドが作った D1(名前は `helpdesk`)の UUID を調べ、`D1_ID` に設定して実行します。以降のデプロイの手順も、同じ端末の `D1_ID` を使います。`--local` がないため本番の D1 が変わります。
 
 ```sh
+pnpm exec cf d1 list
+export D1_ID=<上で確認した helpdesk の UUID>
 pnpm exec cf d1 migrations apply "${D1_ID:?}" --dir migrations
 ```
 
@@ -126,7 +128,7 @@ pnpm exec cf queues create --queue-name helpdesk-jobs
 pnpm exec cf queues create --queue-name helpdesk-dead-letters
 ```
 
-手動作成した D1 は自分の fork の `bindings.d1` に `id` として UUID を指定し、同じ値を端末の `D1_ID` に設定します。配布元には ID を追加しません。
+手動作成した D1 は、`cf d1 list` で UUID を調べ、自分の fork の `cloudflare.config.ts` の `DB` を `bindings.d1({ id: '<UUID>' })` に変え、同じ値を端末の `D1_ID` に設定します。配布元には ID を追加しません。
 
 | binding | 接続先と役割 |
 | --- | --- |

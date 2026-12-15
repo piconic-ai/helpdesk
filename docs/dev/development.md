@@ -15,10 +15,6 @@ Slide と Desk の窓口に加え、開催年別のカンファレンスが登�
 
 Node.js 24 と pnpm 12.16.1 を使います。リポジトリのルートで次を実行してください。
 
-このプロジェクトは Node.js 24 を使います（cf は 22.18 以上が必要で、Bun は使えません）。`cf dev` の既定の `development` モードでのみ、Vite の開発サーバーが `ENVIRONMENT=local`、`LOCAL_OPERATOR=operator@example.com`、`SENDING_DOMAINS=example.com` を設定します。次の UUID は開発用 D1 の固定値です。必ず `--local` を付けてください。
-
-`pnpm build` は `cf build` を呼び、画面、CSS、Worker を生成します。`pnpm cf-typegen` は型定義を更新します。全体の型検査は CI で実行します。
-
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
@@ -26,6 +22,10 @@ pnpm exec cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --
 pnpm build
 pnpm dev
 ```
+
+このプロジェクトは Node.js 24 を使います（cf は 22.18 以上が必要で、Bun は使えません）。`cf dev` の既定の `development` モードでのみ、Vite の開発サーバーが `ENVIRONMENT=local`、`LOCAL_OPERATOR=operator@example.com`、`SENDING_DOMAINS=example.com` を設定します。次の UUID は開発用 D1 の固定値です。必ず `--local` を付けてください。
+
+`pnpm build` は `cf build` を呼び、画面、CSS、Worker を生成します。`pnpm cf-typegen` は型定義を更新します。全体の型検査は CI で実行します。
 
 ## 受信から完了まで
 

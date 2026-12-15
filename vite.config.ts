@@ -15,6 +15,9 @@ export default defineConfig(({ command, mode }) => {
         name: 'helpdesk-components',
         async buildStart() {
           if (command === 'build' && this.environment.name === 'client') return
+          // Tests start cf dev after pnpm build. Rebuilding here would rewrite
+          // public/components and dist/components while other test files read them.
+          if (state) return
           // The Deploy button invokes cf build directly. Compile the browser and SSR
           // components before the Worker resolves its imports.
           await build({ configFile: 'vite.components.ts' })
@@ -46,7 +49,7 @@ export default defineConfig(({ command, mode }) => {
                   ENVIRONMENT: bindings.text('local'),
                   LOCAL_OPERATOR: bindings.text('operator@example.com'),
                   // The mail flow test registers a full address, so it leaves
-                  // the sending domains empty like the Wrangler setup did.
+                  // the sending domains empty.
                   SENDING_DOMAINS: bindings.text(state ? '' : 'example.com'),
                 },
               },
