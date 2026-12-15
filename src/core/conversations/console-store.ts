@@ -5,6 +5,7 @@ import {
 import { replyDelay } from '../settings/reply-delay'
 import { mailLanguage } from '../settings/mail-language'
 import { z } from 'zod'
+import { addressSchema } from './state'
 import { ticketPrefixSchema } from './ticket-reference'
 
 export async function products(
@@ -190,4 +191,18 @@ export async function pageNumbers(
     .array()
     .parse(rows.results)
     .map((row) => row.number)
+}
+
+export async function openingMailboxes(db: D1Database, projects: string[]) {
+  const rows = await db
+    .prepare(`SELECT product, min(address) AS address FROM mailboxes
+    WHERE product IN (SELECT value FROM json_each(?)) GROUP BY product`)
+    .bind(JSON.stringify(projects))
+    .all()
+  return new Map(
+    z
+      .array(z.object({ product: z.string(), address: addressSchema }))
+      .parse(rows.results)
+      .map((row) => [row.product, row.address]),
+  )
 }

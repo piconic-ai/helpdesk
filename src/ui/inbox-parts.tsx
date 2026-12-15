@@ -238,7 +238,8 @@ export function inboxIcon(
   return glyph(inboxSymbols[label], description)
 }
 
-export function channelIcon(origin: 'email' | 'form' | 'chat') {
+export function channelIcon(origin: 'email' | 'form' | 'chat' | 'operator') {
+  if (origin === 'operator') return glyph('sent', '運営から始めた')
   const names = { email: 'メール', form: 'フォーム', chat: 'チャット' }
   return glyph(origin === 'email' ? 'mail' : origin, names[origin])
 }

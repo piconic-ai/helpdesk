@@ -13,6 +13,7 @@ const consolePages = new Set([
   'extensions',
   'issues',
   'metrics',
+  'new',
   'settings',
   'tokens',
   'voices',

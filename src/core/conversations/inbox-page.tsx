@@ -1,3 +1,4 @@
+import { withProject } from '../settings/project-setting-links'
 import { projectTerm } from '../settings/project-term'
 import type { Child } from 'hono/jsx'
 import { glyph } from '../../ui/glyph'
@@ -299,6 +300,11 @@ export function inboxPage(
     <div data-inbox-view="">
       <ListPage
         title={title}
+        action={
+          <ActionLink variant="ghost" href={withProject('/new', q.product)}>
+            新しい会話
+          </ActionLink>
+        }
         description={
           <>
             <span data-inbox-count="">{page.total} 件</span>

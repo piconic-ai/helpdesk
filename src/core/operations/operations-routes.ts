@@ -1,3 +1,11 @@
+import { newConversationPage } from '../outbound/new-conversation-page'
+import {
+  openingDraft,
+  openingProjects,
+  sendOpening,
+  type OpeningDraft,
+} from '../outbound/new-conversation-usecase'
+import { StartConversationError } from '../outbound/start'
 import { forProject } from '../extensions/registry'
 import { extensionDetailsPage } from '../extensions/extension-details-page'
 import { activeExtensions } from '../extensions/registry'
@@ -137,6 +145,54 @@ app.get('/', async (c) => {
       ),
     ),
   )
+})
+async function renderOpening(
+  c: HttpContext<AppEnv>,
+  ctx: Context,
+  draft: OpeningDraft,
+  reason?: StartConversationError['reason'],
+) {
+  const frame = await consoleFrame(c.env, ctx.operator, '/new', {}, ctx.now)
+  const projects = await openingProjects(ctx, frame)
+  const product = projects.some((p) => p.id === draft.product)
+    ? draft.product
+    : reason
+      ? ''
+      : (projects[0]?.id ?? '')
+  const id =
+    reason === 'id_conflict' || !z.uuid().safeParse(draft.id).success
+      ? ctx.uuid()
+      : draft.id
+  return c.render(
+    newConversationPage(frame, projects, { ...draft, id, product }, reason),
+  )
+}
+app.get('/new', (c) => {
+  const ctx = context(c)
+  return renderOpening(
+    c,
+    ctx,
+    openingDraft.parse({ product: c.req.query('product') }),
+  )
+})
+app.post('/new', async (c) => {
+  const ctx = context(c)
+  const draft = openingDraft.parse(await c.req.parseBody())
+  try {
+    const { number } = await sendOpening(ctx, draft)
+    return c.redirect('/conversation/' + number + '?notice=reply', 303)
+  } catch (error) {
+    if (!(error instanceof StartConversationError)) throw error
+    const { reason } = error
+    c.status(
+      reason === 'not_a_member' || reason === 'operator_required'
+        ? 403
+        : reason === 'id_conflict'
+          ? 409
+          : 400,
+    )
+    return renderOpening(c, ctx, draft, reason)
+  }
 })
 app.post('/inbox/:command{change|undo}', async (c) => {
   const name = c.req.param('command') === 'undo' ? 'undoBulk' : 'bulk'
