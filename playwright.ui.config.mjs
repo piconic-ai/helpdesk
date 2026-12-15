@@ -11,7 +11,7 @@ export default defineConfig({
     ? resolve(captureDir, '{arg}{ext}')
     : '{testDir}/../../docs/reports/{arg}{ext}',
   fullyParallel: true,
-  workers: 3,
+  workers: process.env.CI ? 3 : 1,
   updateSnapshots: captureDir ? 'all' : 'none',
   timeout: 100_000,
   reporter: 'list',

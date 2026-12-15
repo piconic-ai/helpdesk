@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: './tests/ux',
   testMatch: '**/*.pw.mjs',
   fullyParallel: true,
-  workers: 3,
+  workers: process.env.CI ? 3 : 1,
   reporter: process.env.HELPDESK_WALK_OUTPUT
     ? [['list'], ['./tests/ux/review-walk-reporter.mjs']]
     : 'list',
