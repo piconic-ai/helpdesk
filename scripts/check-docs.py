@@ -115,18 +115,13 @@ def check_deploy_button():
     package = json.loads((ROOT / 'package.json').read_text())
     env = (ROOT / 'src/core/settings/bindings.d.ts').read_text()
     d1, = config['d1_databases']
-    consumer, = config['queues']['consumers']
     deploy = package['scripts'].get('deploy', '')
-    # The button runs `deploy`: it must create the dead letter queue, migrate the
-    # configured binding on the remote database, then deploy.
-    steps = [
-        f"wrangler queues create {consumer['dead_letter_queue']}",
-        f"wrangler d1 migrations apply {d1['binding']} --remote",
-        'wrangler deploy',
-    ]
-    positions = [deploy.find(step) for step in steps]
-    if -1 in positions or positions != sorted(positions):
-        errors.append(f'package.json: deploy must run in this order: {steps}')
+    # The button runs `deploy`. Cloudflare creates the dead letter queue named in
+    # the consumer, so the script only migrates the configured binding on the
+    # remote database and deploys, and must not deploy after a failed migration.
+    expected = f"wrangler d1 migrations apply {d1['binding']} --remote && wrangler deploy"
+    if deploy != expected:
+        errors.append(f'package.json: deploy must be exactly: {expected}')
     # The setup page asks for the names in .dev.vars.example and explains them
     # with package.json "cloudflare.bindings".
     template = (ROOT / '.dev.vars.example').read_text()
