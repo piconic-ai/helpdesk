@@ -230,3 +230,64 @@ it.each([
     ).rejects.toThrowError(new StartConversationError(reason))
   },
 )
+
+it('F21-AC9 Given an archived project when starting then the operator gets a reason and nothing is stored', async () => {
+  const { DB } = local
+  await DB.batch([
+    DB.prepare("INSERT INTO products VALUES ('gone','Gone')"),
+    DB.prepare("INSERT INTO product_members VALUES ('gone',?,'agent')").bind(
+      actor.id,
+    ),
+    DB.prepare("INSERT INTO mailboxes VALUES ('gone@example.org','gone')"),
+    DB.prepare(
+      "UPDATE product_lifecycle SET archived_at=50 WHERE product='gone'",
+    ),
+  ])
+  await expect(
+    startConversation(
+      local,
+      { ...input, product: 'gone', id: 'archived' },
+      domains,
+    ),
+  ).rejects.toMatchObject({ reason: 'archived' })
+  expect(
+    await DB.prepare(
+      "SELECT count(*) AS n FROM conversations WHERE product='gone'",
+    ).first(),
+  ).toEqual({ n: 0 })
+})
+
+it.each([
+  ['subject', { subject: 'Another subject' }],
+  ['body', { body: 'Another body' }],
+  ['contactName', { contactName: 'Someone else' }],
+])(
+  'F21-AC7 Given a used form id when the %s changed then it is a conflict instead of a silent success',
+  async (_, change) => {
+    const first = await start('edited-' + _)
+    await expect(
+      startConversation(
+        local,
+        { ...input, ...change, id: 'edited-' + _ },
+        domains,
+      ),
+    ).rejects.toMatchObject({ reason: 'id_conflict' })
+    expect(await start('edited-' + _)).toEqual(first)
+  },
+)
+
+it.each([
+  ['a line break in the name', 'Reader\r\nBcc: x@example.net'],
+  ['a name that is not text', new File(['x'], 'x.txt')],
+])(
+  'F21-AC9 Given %s when starting then it is rejected as a contact name',
+  async (_, contactName) => {
+    await expect(
+      startConversation(
+        local,
+        { ...input, contactName: contactName as string, id: 'name-' + _ },
+        domains,
+      ),
+    ).rejects.toMatchObject({ reason: 'contactName' })
+  },
+)

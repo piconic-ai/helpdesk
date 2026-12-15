@@ -43,6 +43,10 @@ export function NewConversation(props: NewConversationProps) {
   )
 
   onMount(() => {
+    // A page restored by Back/Forward keeps its disabled buttons otherwise.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) setSending(false)
+    })
     if (!props.remembered) return
     const owner = document.querySelector(
       '[data-project-history]',

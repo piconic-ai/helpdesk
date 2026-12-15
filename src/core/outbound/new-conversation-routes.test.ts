@@ -154,6 +154,7 @@ it('F21-AC1 Given a used form when the recipient changes then a conflict preserv
 
 it.each([
   ['contactName', '名'.repeat(201), '200文字以内'],
+  ['contactName', '森\r\nBcc: x@example.net', '改行せず'],
   ['subject', '   ', '件名は改行せず'],
   ['body', '   ', '本文は空白だけにせず'],
 ] as const)(
@@ -173,3 +174,26 @@ it.each([
     expect(label).toContain(message)
   },
 )
+
+it('F21-AC9 Given an archived project when submitting then the project field explains it and no conversation is stored', async () => {
+  const { DB } = local
+  await DB.batch([
+    DB.prepare("INSERT INTO products VALUES ('old','Old')"),
+    DB.prepare("INSERT INTO product_members VALUES ('old',?,'agent')").bind(
+      operator,
+    ),
+    DB.prepare("INSERT INTO mailboxes VALUES ('old@example.org','old')"),
+    DB.prepare(
+      "UPDATE product_lifecycle SET archived_at=1 WHERE product='old'",
+    ),
+  ])
+  const before = await count()
+  const response = await request('/new', {
+    ...draft,
+    product: 'old',
+    id: crypto.randomUUID(),
+  })
+  expect(response.status).toBe(400)
+  expect(await response.text()).toContain('アーカイブされています')
+  expect(await count()).toBe(before)
+})

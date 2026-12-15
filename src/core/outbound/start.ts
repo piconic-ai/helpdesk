@@ -10,7 +10,12 @@ const startSchema = z.object({
   id: z.string().min(1),
   product: z.string().min(1),
   contact: addressSchema,
-  contactName: z.string().trim().max(200).optional(),
+  contactName: z
+    .string()
+    .regex(/^[^\r\n]*$/)
+    .trim()
+    .max(200)
+    .optional(),
   subject: z
     .string()
     .regex(/^[^\r\n]*$/)
@@ -33,6 +38,7 @@ const reasons = {
   not_a_member: 'You do not have access to this project.',
   no_mailbox: 'This project has no mailbox.',
   sending_domain: 'The mailbox domain is not configured for sending.',
+  archived: 'This project is archived.',
   id_conflict: 'This request ID has already been used.',
 }
 

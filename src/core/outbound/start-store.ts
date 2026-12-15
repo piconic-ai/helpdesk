@@ -53,14 +53,23 @@ export async function insertStart(
   } catch (error) {
     // A duplicate message ID rolls back the entire batch, including ticket allocation.
     const existing = await db
-      .prepare(`SELECT c.number,c.product,c.contact,m.actor FROM messages m
+      .prepare(`SELECT c.number,c.product,c.contact,c.contact_name AS contactName,c.subject,m.body,m.actor FROM messages m
       JOIN conversations c USING(number) WHERE m.id=? AND c.origin='operator'`)
       .bind(input.id)
       .first()
-    if (!existing) throw error
+    if (!existing) {
+      // The archive trigger is the single source of truth for archived projects.
+      if (String(error).includes('Project is archived'))
+        throw new StartConversationError('archived')
+      throw error
+    }
+    // A reused form ID with different content must not look like a success.
     if (
       existing.product !== input.product ||
       existing.contact !== input.contact ||
+      existing.contactName !== (input.contactName || null) ||
+      existing.subject !== input.subject ||
+      existing.body !== input.body ||
       existing.actor !== actor
     )
       throw new StartConversationError('id_conflict')
