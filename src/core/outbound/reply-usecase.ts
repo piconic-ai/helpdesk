@@ -30,7 +30,7 @@ import {
 } from './reply-hold-store'
 import { sendReply, type EmailBinding } from './send-client'
 
-type QueueEnv = {
+export type QueueEnv = {
   DB: D1Database
   JOBS: Pick<Queue<{ kind: 'outbound'; id: string }>, 'send'>
 }
@@ -48,7 +48,7 @@ const submitSchema = mutationSchema.omit({ id: true }).extend({
   close: z.boolean().optional(),
   undoable: z.boolean().optional(),
 })
-async function notify(env: QueueEnv, id: string, delaySeconds = 0) {
+export async function notify(env: QueueEnv, id: string, delaySeconds = 0) {
   // Cron also polls the durable outbox if the queue is unavailable after commit.
   await env.JOBS.send({ kind: 'outbound', id }, { delaySeconds }).catch(
     () => undefined,

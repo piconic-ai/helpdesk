@@ -11,17 +11,19 @@ import type { Actor } from '../conversations/state'
 export async function replyDelayFor(
   db: D1Database,
   operator: string,
-  source: number | string,
+  source: number | string | { product: string },
 ) {
-  const conversation =
-    typeof source === 'number'
+  const product =
+    typeof source === 'object'
       ? '?'
-      : '(SELECT number FROM messages WHERE id=?)'
+      : typeof source === 'number'
+        ? '(SELECT product FROM conversations WHERE number=?)'
+        : '(SELECT product FROM conversations JOIN messages USING(number) WHERE id=?)'
   const row = await db
     .prepare(`SELECT
     (SELECT reply_delay FROM operator_profiles WHERE email=?) AS preference,
-    (SELECT minimum_reply_delay FROM product_senders s JOIN conversations c ON c.product=s.product WHERE c.number=${conversation}) AS minimum`)
-    .bind(operator, source)
+    (SELECT minimum_reply_delay FROM product_senders WHERE product=${product}) AS minimum`)
+    .bind(operator, typeof source === 'object' ? source.product : source)
     .first()
   const settings = z
     .object({

@@ -56,7 +56,7 @@ const commonSchema = z.object({
   product: productSchema,
   mailbox: addressSchema,
   contact: addressSchema,
-  origin: z.enum(['email', 'form', 'chat']),
+  origin: z.enum(['email', 'form', 'chat', 'operator']),
 })
 export const conversationSchema = z.discriminatedUnion('kind', [
   commonSchema.extend({
