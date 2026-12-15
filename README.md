@@ -4,6 +4,10 @@ A self-hosted email helpdesk for developers supporting several projects. Read re
 
 An operator can turn a conversation into a GitHub issue, publish help articles, or use the CLI and MCP server to find requests and prepare replies for approval. Install the Worker, D1, private R2 storage and Queues in your Cloudflare account.
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk)
+
+The button copies this repository to your GitHub account and deploys the Worker, D1, R2 and Queues to your Cloudflare account. Cloudflare Access and the mail domain are still set up by hand; read [Deploy with the button](docs/dev/self-hosting.md#deploy-to-cloudflare-ボタンで始める) first.
+
 Start with the local walkthrough, then follow the self-hosting guide to connect a domain and protect the operator inbox with Cloudflare Access. The setup and development guides are in Japanese.
 
 To try the inbox with sample conversations, run `pnpm install --frozen-lockfile` and `pnpm dev:demo`, then open [the demo inbox](http://127.0.0.1:8788/). You can reply, leave an internal note, or ask a question in [the help chat](http://127.0.0.1:8788/help/chat/slide). Email delivery and article recommendations are simulated locally. The sample data resets when you restart the demo.

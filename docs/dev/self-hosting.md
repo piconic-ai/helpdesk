@@ -64,6 +64,28 @@ python3 scripts/test-self-host.py
 
 既存のメールサーバーを使っている場合は、窓口専用のサブドメイン（例 `support@mail.example.com`）を選ぶと、既存のメール配送を維持できます。以下では運営画面を `desk.example.com`、送受信するドメインを `mail.example.com` とします。例を自分のドメインに置き換えてください。
 
+## Deploy to Cloudflare ボタンで始める
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk)
+
+ボタンは、次の手順のうち、リソースの作成とデプロイを代わりに行います。Cloudflare がこのリポジトリを自分の GitHub アカウントに複製し、`wrangler.jsonc` を読んで D1・R2・Queues を作り、Workers Builds でビルドして Worker をデプロイします。以後は、複製したリポジトリに push するたびに、同じ流れでデプロイされます。[Deploy to Cloudflare ボタン](https://developers.cloudflare.com/workers/platform/deploy-buttons/)
+
+ボタンでは終わらないものがあります。運営画面の Access、カスタムドメイン、メールの送受信、最初の窓口の登録です。Access の値が足りないか正しくないあいだ、Worker は運営者を決められず、運営画面にはだれも入れません。次の順に進めてください。
+
+1. 運営画面のホスト(例 `desk.example.com`)に、Zero Trust の Self-hosted application を作ります。Worker はまだなくてかまいません。アプリの Application Audience (AUD) とチームのドメインを控えます。
+2. 上のボタンを押し、複製先のリポジトリ名と Worker 名を決めます。設定画面で `ACCESS_ISSUER`(チームのドメイン)、`ACCESS_AUDIENCE`(AUD)、`SENDING_DOMAINS`(送信ドメイン)を入力します。この 3 つは Worker の secret として保存され、あとのデプロイで上書きされません。
+3. ビルドとデプロイの設定は、既定のまま使います。デプロイのたびに、`package.json` の `deploy` が、Dead Letter Queue の作成、D1 のマイグレーション、`wrangler deploy` を順に行います。
+4. 複製先のリポジトリの `wrangler.jsonc` に、運営画面のホストを `routes`、`workers_dev: false`、`preview_urls: false` で追加して push します。書き方は、次の節の例の `routes` などと同じです。`vars` の `ACCESS_ISSUER`・`ACCESS_AUDIENCE`・`SENDING_DOMAINS` は、手順 2 で secret として入れたので、書かないでください。同じ名前を二重に置くと、どちらが使われるかが曖昧になります。
+5. 「送受信を設定する」と「最初の窓口を開設して確認する」へ進みます。
+
+次の点は、まだ実際に押して確かめていません。最初にデプロイしたあとの結果を、このページに反映してください。
+
+- Dead Letter Queue(`helpdesk-dead-letters`)が自動で作られず、`deploy` が作る形で足りるか。
+- `send_email` の binding を含む設定で、ボタンのデプロイが通るか。
+- Workers Builds が Node.js 24 と pnpm 12.16.1 を使えるか。`.node-version` で 24 を指定しています。
+
+手でリソースを作りたい場合は、次の手順を使います。
+
 ## 本番用のリソースと Access を準備する
 
 自分の fork をチェックアウトし、`origin` が自分のデプロイ用リポジトリを指すことを確認します。以下は導入先で実施する手順です。新規アカウントで、Wrangler が表示するアカウントを確かめてから実行してください。既存リソースを再利用する場合は、その名前と ID を設定します。
