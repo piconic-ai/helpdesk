@@ -67,9 +67,7 @@ worker = json.loads(subprocess.check_output([
 settings = ('ACCESS_TEAM', 'ACCESS_AUDIENCE', 'SENDING_DOMAINS')
 
 
-def check_self_hosting():
-    guide = (DOCS / 'dev/self-hosting.md').read_text()
-    env = (ROOT / 'src/core/settings/bindings.d.ts').read_text()
+def check_binding_docs(guide, env):
     bindings = worker['env']
     documented = set(re.findall(r'^\| `(\w+)` \|', guide, re.M))
     required = {'DB', 'RAW', 'JOBS', 'EMAIL', 'ASSETS', 'AI'}
@@ -78,9 +76,11 @@ def check_self_hosting():
     for variable in sorted(set(bindings) | documented | {'LOCAL_OPERATOR'}):
         if not re.search(r'^\s+' + variable + r'\??:', env, re.M):
             errors.append(f'self-hosting.md: unknown Worker binding or variable: {variable}')
-    for name in settings:
-        if f'{name}: bindings.text(' not in guide:
-            errors.append(f'self-hosting.md: missing text setting: {name}')
+
+
+def check_resources(guide):
+    """Check the resource table and return the cf commands that create them."""
+    bindings = worker['env']
     queues = [t for t in worker['triggers'] if t['type'] == 'queue']
     jobs = bindings.get('JOBS', {}).get('name')
     if len(queues) != 1 or queues[0].get('name') != jobs:
@@ -91,13 +91,23 @@ def check_self_hosting():
         ('JOBS', 'queues create --queue-name', jobs),
         ('JOBS', 'queues create --queue-name', queues[0].get('deadLetterQueue') if queues else None),
     ]
-    commands = ['d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir migrations',
-                'd1 migrations apply "${D1_ID:?}" --dir migrations', 'deploy --prebuilt']
+    commands = []
     for key, command, name in resources:
         if not name or not re.search(r'^\| `' + key + r'` \| .*`' + re.escape(name) + r'`', guide, re.M):
             errors.append(f'self-hosting.md: resource mismatch for {key}')
         commands.append(f'{command} {name}')
-    for command in commands:
+    return commands
+
+
+def check_self_hosting():
+    guide = (DOCS / 'dev/self-hosting.md').read_text()
+    check_binding_docs(guide, (ROOT / 'src/core/settings/bindings.d.ts').read_text())
+    for name in settings:
+        if f'{name}: bindings.text(' not in guide:
+            errors.append(f'self-hosting.md: missing text setting: {name}')
+    commands = ['d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir migrations',
+                'd1 migrations apply "${D1_ID:?}" --dir migrations', 'deploy --prebuilt']
+    for command in [*commands, *check_resources(guide)]:
         if f'\npnpm exec cf {command}\n' not in guide:
             errors.append(f'self-hosting.md: missing cf command: {command}')
     local = re.findall(r'<!-- verify:(\w+) -->\n```sh', guide)
@@ -120,8 +130,7 @@ def check_host_tools(guide):
             errors.append(f'self-hosting.md: unknown script: {file}')
 
 
-def check_deploy_button():
-    package = json.loads((ROOT / 'package.json').read_text())
+def check_package(package):
     for file in ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml', 'wrangler.config.ts', '.dev.vars.example']:
         if (ROOT / file).exists():
             errors.append(f'{file}: unexpected file for cf deployment')
@@ -130,9 +139,14 @@ def check_deploy_button():
         errors.append('package.json: expected cf without wrangler in devDependencies')
     if 'deploy' in package['scripts'] or 'bindings' in package.get('cloudflare', {}):
         errors.append('package.json: remove legacy deploy script and binding prompts')
+    node = (ROOT / '.node-version').read_text().strip()
+    if package['engines']['node'] != node + '.x':
+        errors.append(f".node-version ({node}) must match package.json engines ({package['engines']['node']})")
+
+
+def check_bindings():
     bindings = worker['env']
-    for key in (*settings, 'ENVIRONMENT'):
-        value = 'production' if key == 'ENVIRONMENT' else ''
+    for key, value in {**dict.fromkeys(settings, ''), 'ENVIRONMENT': 'production'}.items():
         if bindings.get(key) != {'type': 'text', 'value': value}:
             errors.append(f'cloudflare.config.ts: incorrect text binding: {key}')
     for key, kind in {'DB': 'd1', 'RAW': 'r2', 'JOBS': 'queue', 'EMAIL': 'send-email', 'ASSETS': 'assets'}.items():
@@ -140,9 +154,11 @@ def check_deploy_button():
             errors.append(f'cloudflare.config.ts: expected {kind} for {key}')
     if 'LOCAL_OPERATOR' in bindings or any(b['type'] == 'secret' for b in bindings.values()):
         errors.append('cloudflare.config.ts: unexpected local operator or secret')
-    node = (ROOT / '.node-version').read_text().strip()
-    if package['engines']['node'] != node + '.x':
-        errors.append(f".node-version ({node}) must match package.json engines ({package['engines']['node']})")
+
+
+def check_deploy_button():
+    check_package(json.loads((ROOT / 'package.json').read_text()))
+    check_bindings()
     url = 'https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk'
     for page in ['README.md', 'README.ja.md', 'docs/dev/self-hosting.md']:
         if f"]({url})" not in (ROOT / page).read_text():
