@@ -91,6 +91,9 @@ test('運営画面で識別子、アドレス、機械の単位を入力させ�
   page,
   scene,
 }) => {
+  // The crawl opens many screens in one test and already took about a minute
+  // on CI, close to the default limit (#5).
+  test.slow()
   const queue = [
     '/',
     '/conversation/1',
