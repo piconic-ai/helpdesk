@@ -92,6 +92,24 @@ export D1_ID=<上で確認した helpdesk の UUID>
 pnpm exec cf d1 migrations apply "${D1_ID:?}" --dir migrations
 ```
 
+### D1 の場所を選ぶ
+
+Deploy ボタンが作る D1 は、Cloudflare のビルド機に近い場所（北米東部のことが多い）に置かれます。運営者が遠くにいると、画面を開くたびに複数回の問い合わせが海を渡ります。東京から北米東部の例では、1 回の問い合わせが約 170 ms で、会話ページの表示が数秒かかりました。D1 を運営者の近くに置くと、同じページが 1 秒以内に表示されました。
+
+D1 の場所は、確認と作成のときだけ指定できます。作ったあとには変えられません。
+
+```sh
+pnpm exec cf d1 get "${D1_ID:?}"
+```
+
+応答の `running_in_region` が場所です（`ENAM` は北米東部、`APAC` はアジア太平洋）。運営者から遠い場合は、手動で作る手順の `cf d1 create` に `--primary-location-hint` を付けて、近い場所に作ります。値は `wnam`・`enam`・`weur`・`eeur`・`apac`・`oc` から選びます。
+
+```sh
+pnpm exec cf d1 create --name helpdesk --primary-location-hint apac
+```
+
+すでに遠い場所に作ってある場合は、新しい D1 を別の名前で作り、スキーマと行を写してから、`cloudflare.config.ts` の `DB` を新しい UUID に変えます。`cf d1` には書き出しと取り込みがないので、導入直後のデータが少ないうちに行います。行を写し終えてから、トリガーとビュー（`sqlite_master` の `CREATE` 文）を作ってください。先に作ると、チケット番号の採番などが、写している最中に動きます。古い D1 は、新しい D1 で動くことを確かめてから削除します。
+
 ### まだ確かめていない
 
 - ボタンでの複製から本番反映までの動作、Workers Builds での Node.js 24 と pnpm 12.16.1 の導入、設定画面で入力を求められないこと。
