@@ -289,6 +289,7 @@ export function shell(title: string, content: Child, frame?: ConsoleFrame) {
           {title} · Helpdesk
         </title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="stylesheet" href="/styles.css" />
         <script src="/ui/page-lifecycle.js"></script>
         <script type="module" src="/ui/barefoot-overlays.js"></script>
