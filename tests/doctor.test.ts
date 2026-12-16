@@ -23,13 +23,13 @@ beforeAll(async () => {
 afterAll(() => platform?.dispose())
 
 it.each(bindingExamples)(
-  'F20-AC2 identifies $name and its Wrangler configuration on startup',
+  'F20-AC2 identifies $name and its cf configuration on startup',
   async ({ name, section }) => {
     const broken = { ...env, [name]: {} }
     const res = await app.request('http://local/styles.css', {}, broken)
     expect(res.status).toBe(500)
     expect(await res.text()).toContain(
-      `Configure the ${name} binding in Wrangler's ${section}`,
+      `Configure the ${name} binding in cloudflare.config.ts with bindings.${section}()`,
     )
   },
 )
@@ -55,7 +55,7 @@ it('F20-AC2 requires the AI binding only when the dependent extension is enabled
       },
     )
   expect(await (await run(true)).text()).toContain(
-    "Configure the AI binding in Wrangler's ai section for the chat extension",
+    'Configure the AI binding in cloudflare.config.ts with bindings.ai() for the chat extension',
   )
   expect((await run(false)).status).toBe(200)
 })

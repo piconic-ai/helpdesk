@@ -4,10 +4,10 @@ import type { Bindings } from './bindings'
 import type { Extension } from '../extensions/extension'
 
 const required = [
-  ['DB', ['prepare', 'batch'], 'd1_databases'],
-  ['RAW', ['get', 'head', 'put', 'list', 'delete'], 'r2_buckets'],
-  ['JOBS', ['send'], 'queues.producers'],
-  ['EMAIL', ['send'], 'send_email'],
+  ['DB', ['prepare', 'batch'], 'd1'],
+  ['RAW', ['get', 'head', 'put', 'list', 'delete'], 'r2'],
+  ['JOBS', ['send'], 'queue'],
+  ['EMAIL', ['send'], 'sendEmail'],
   ['ASSETS', ['fetch'], 'assets'],
 ] as const
 
@@ -25,7 +25,9 @@ export function requireBindings(env: Bindings) {
   const issues = required.flatMap(([name, methods, field]) =>
     hasMethods(env[name], methods)
       ? []
-      : [`Configure the ${name} binding in Wrangler's ${field}.`],
+      : [
+          `Configure the ${name} binding in cloudflare.config.ts with bindings.${field}().`,
+        ],
   )
   if (
     env.DEMO_GITHUB !== undefined &&
@@ -44,7 +46,7 @@ export function requireBindings(env: Bindings) {
 export function requireExtensionBindings(env: Bindings, extension: Extension) {
   if (extension.requiresAI && !hasMethods(env.AI, ['run']))
     throw new Error(
-      `Configure the AI binding in Wrangler's ai section for the ${extension.id} extension.`,
+      `Configure the AI binding in cloudflare.config.ts with bindings.ai() for the ${extension.id} extension.`,
     )
 }
 

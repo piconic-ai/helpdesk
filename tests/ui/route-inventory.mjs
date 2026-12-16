@@ -1,4 +1,4 @@
-import { app } from '../../dist/worker/worker.js'
+import { app } from '../../.cloudflare/output/v1/workers/default/bundle/index.js'
 import { hasProjectPortal } from '../../src/core/extensions/extension-guides.ts'
 import { extensions } from '../../helpdesk.config.ts'
 import { surveyId } from './seed.mjs'

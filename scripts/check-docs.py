@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import re
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs'
@@ -58,38 +59,57 @@ for path in [ROOT / 'README.md', ROOT / 'README.ja.md', *DOCS.rglob('*.md')]:
         if not (path.parent / target.split('#')[0]).exists():
             errors.append(f'{path.relative_to(ROOT)}: リンク先がありません: {target}')
 
-def check_self_hosting():
-    guide = (DOCS / 'dev/self-hosting.md').read_text()
-    source = (ROOT / 'wrangler.jsonc').read_text()
-    config = json.loads(re.sub(r',\s*(?=[}\]])', '', source))
-    env = (ROOT / 'src/core/settings/bindings.d.ts').read_text()
-    d1, = config['d1_databases']
-    bucket, = config['r2_buckets']
-    producer, = config['queues']['producers']
-    consumer, = config['queues']['consumers']
-    sender, = config['send_email']
+# Evaluate the same typed builders as cf instead of parsing TypeScript with regexes.
+worker = json.loads(subprocess.check_output([
+    'node', '--input-type=module', '-e',
+    "import config from './cloudflare.config.ts'; console.log(JSON.stringify(config.worker))"
+], cwd=ROOT))
+settings = ('ACCESS_TEAM', 'ACCESS_AUDIENCE', 'SENDING_DOMAINS')
+
+
+def check_binding_docs(guide, env):
+    bindings = worker['env']
     documented = set(re.findall(r'^\| `(\w+)` \|', guide, re.M))
-    required = {d1['binding'], bucket['binding'], producer['binding'], sender['name'],
-                config['assets']['binding'], 'AI'}
+    required = {'DB', 'RAW', 'JOBS', 'EMAIL', 'ASSETS', 'AI'}
     if documented != required:
-        errors.append(f'self-hosting.md: Wrangler binding table differs: {documented ^ required}')
-    production, = (json.loads(block) for block in re.findall(r'```json\n(.*?)\n```', guide, re.S))
-    variables = set(production['vars']) | set(re.findall(r'--var (\w+):', guide))
-    for variable in sorted(variables | documented):
+        errors.append(f'self-hosting.md: binding table differs: {documented ^ required}')
+    for variable in sorted(set(bindings) | documented | {'LOCAL_OPERATOR'}):
         if not re.search(r'^\s+' + variable + r'\??:', env, re.M):
             errors.append(f'self-hosting.md: unknown Worker binding or variable: {variable}')
-    commands = [
-        f"wrangler d1 create {d1['database_name']} --no-update-config",
-        f"wrangler r2 bucket create {bucket['bucket_name']} --no-update-config",
-        f"wrangler queues create {producer['queue']}",
-        f"wrangler queues create {consumer['dead_letter_queue']}",
-        f"wrangler d1 migrations apply {d1['binding']} --local --persist-to .wrangler/self-host",
-        f"wrangler d1 migrations apply {d1['binding']} --remote",
-        'wrangler deploy',
+
+
+def check_resources(guide):
+    """Check the resource table and return the cf commands that create them."""
+    bindings = worker['env']
+    queues = [t for t in worker['triggers'] if t['type'] == 'queue']
+    jobs = bindings.get('JOBS', {}).get('name')
+    if len(queues) != 1 or queues[0].get('name') != jobs:
+        errors.append('cloudflare.config.ts: queue consumer must match JOBS')
+    resources = [
+        ('DB', 'd1 create --name', bindings.get('DB', {}).get('name')),
+        ('RAW', 'r2 buckets create --name', bindings.get('RAW', {}).get('name')),
+        ('JOBS', 'queues create --queue-name', jobs),
+        ('JOBS', 'queues create --queue-name', queues[0].get('deadLetterQueue') if queues else None),
     ]
-    for command in commands:
-        if f'\npnpm exec {command}\n' not in guide:
-            errors.append(f'self-hosting.md: missing command for configured resource: {command}')
+    commands = []
+    for key, command, name in resources:
+        if not name or not re.search(r'^\| `' + key + r'` \| .*`' + re.escape(name) + r'`', guide, re.M):
+            errors.append(f'self-hosting.md: resource mismatch for {key}')
+        commands.append(f'{command} {name}')
+    return commands
+
+
+def check_self_hosting():
+    guide = (DOCS / 'dev/self-hosting.md').read_text()
+    check_binding_docs(guide, (ROOT / 'src/core/settings/bindings.d.ts').read_text())
+    for name in settings:
+        if f'{name}: bindings.text(' not in guide:
+            errors.append(f'self-hosting.md: missing text setting: {name}')
+    commands = ['d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir migrations',
+                'd1 migrations apply "${D1_ID:?}" --dir migrations', 'deploy --prebuilt']
+    for command in [*commands, *check_resources(guide)]:
+        if f'\npnpm exec cf {command}\n' not in guide:
+            errors.append(f'self-hosting.md: missing cf command: {command}')
     local = re.findall(r'<!-- verify:(\w+) -->\n```sh', guide)
     if local != ['install', 'serve', 'configure', 'export']:
         errors.append('self-hosting.md: local commands expected in installation order')
@@ -110,36 +130,38 @@ def check_host_tools(guide):
             errors.append(f'self-hosting.md: unknown script: {file}')
 
 
-def check_deploy_button():
-    config = json.loads(re.sub(r',\s*(?=[}\]])', '', (ROOT / 'wrangler.jsonc').read_text()))
-    package = json.loads((ROOT / 'package.json').read_text())
-    env = (ROOT / 'src/core/settings/bindings.d.ts').read_text()
-    d1, = config['d1_databases']
-    deploy = package['scripts'].get('deploy', '')
-    # The button runs `deploy`. Cloudflare creates the dead letter queue named in
-    # the consumer, so the script only migrates the configured binding on the
-    # remote database and deploys, and must not deploy after a failed migration.
-    expected = f"wrangler d1 migrations apply {d1['binding']} --remote && wrangler deploy"
-    if deploy != expected:
-        errors.append(f'package.json: deploy must be exactly: {expected}')
-    # The setup page asks for the names in .dev.vars.example and explains them
-    # with package.json "cloudflare.bindings".
-    template = (ROOT / '.dev.vars.example').read_text()
-    asked = set(re.findall(r'^([A-Z][A-Z0-9_]*)=', template, re.M))
-    described = set(package.get('cloudflare', {}).get('bindings', {}))
-    if asked != described:
-        errors.append(f'.dev.vars.example and package.json cloudflare.bindings differ: {asked ^ described}')
-    for name in sorted(asked):
-        if not re.search(r'^\s+' + name + r'\??:', env, re.M):
-            errors.append(f'.dev.vars.example: unknown Worker variable: {name}')
-        if name in config.get('vars', {}):
-            errors.append(f'wrangler.jsonc: {name} is a secret on the button path; remove it from vars')
+def check_package(package):
+    for file in ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml', 'wrangler.config.ts', '.dev.vars.example']:
+        if (ROOT / file).exists():
+            errors.append(f'{file}: unexpected file for cf deployment')
+    dev = package['devDependencies']
+    if not dev.get('cf') or 'wrangler' in dev:
+        errors.append('package.json: expected cf without wrangler in devDependencies')
+    if 'deploy' in package['scripts'] or 'bindings' in package.get('cloudflare', {}):
+        errors.append('package.json: remove legacy deploy script and binding prompts')
     node = (ROOT / '.node-version').read_text().strip()
     if package['engines']['node'] != node + '.x':
         errors.append(f".node-version ({node}) must match package.json engines ({package['engines']['node']})")
+
+
+def check_bindings():
+    bindings = worker['env']
+    for key, value in {**dict.fromkeys(settings, ''), 'ENVIRONMENT': 'production'}.items():
+        if bindings.get(key) != {'type': 'text', 'value': value}:
+            errors.append(f'cloudflare.config.ts: incorrect text binding: {key}')
+    for key, kind in {'DB': 'd1', 'RAW': 'r2', 'JOBS': 'queue', 'EMAIL': 'send-email', 'ASSETS': 'assets'}.items():
+        if bindings.get(key, {}).get('type') != kind:
+            errors.append(f'cloudflare.config.ts: expected {kind} for {key}')
+    if 'LOCAL_OPERATOR' in bindings or any(b['type'] == 'secret' for b in bindings.values()):
+        errors.append('cloudflare.config.ts: unexpected local operator or secret')
+
+
+def check_deploy_button():
+    check_package(json.loads((ROOT / 'package.json').read_text()))
+    check_bindings()
     url = 'https://deploy.workers.cloudflare.com/?url=https://github.com/piconic-ai/helpdesk'
     for page in ['README.md', 'README.ja.md', 'docs/dev/self-hosting.md']:
-        if url not in (ROOT / page).read_text():
+        if f"]({url})" not in (ROOT / page).read_text():
             errors.append(f'{page}: Deploy to Cloudflare button is missing')
 
 

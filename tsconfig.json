@@ -16,12 +16,12 @@
     "noEmit": true,
     "baseUrl": ".",
     "paths": {
-      // Build output first so wrangler resolves the compiled SSR
+      // Build output first so Vite resolves the compiled SSR
       // template (with hydration markers + script collection).
       // Source is the fallback for files not yet built.
       "@/components/*": ["./dist/components/*", "./components/*"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": [".cloudflare/types", "**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules", "dist/components"]
 }

@@ -1,8 +1,8 @@
 export const bindingExamples = [
-  { name: 'DB', section: 'd1_databases' },
-  { name: 'RAW', section: 'r2_buckets' },
-  { name: 'JOBS', section: 'queues.producers' },
-  { name: 'EMAIL', section: 'send_email' },
+  { name: 'DB', section: 'd1' },
+  { name: 'RAW', section: 'r2' },
+  { name: 'JOBS', section: 'queue' },
+  { name: 'EMAIL', section: 'sendEmail' },
   { name: 'ASSETS', section: 'assets' },
 ] as const
 

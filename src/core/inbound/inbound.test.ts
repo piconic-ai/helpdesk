@@ -22,7 +22,10 @@ beforeAll(async () => {
         {
           type: 'ESModule',
           path: 'worker.js',
-          contents: await readFile('dist/worker/worker.js', 'utf8'),
+          contents: await readFile(
+            '.cloudflare/output/v1/workers/default/bundle/index.js',
+            'utf8',
+          ),
         },
       ],
       compatibilityDate: '2026-11-03',

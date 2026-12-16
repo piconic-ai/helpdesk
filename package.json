@@ -4,17 +4,18 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "pnpm build && wrangler dev",
+    "dev": "cf dev -- --host 127.0.0.1 --port 8787",
     "dev:widget": "pnpm build && node examples/widget/demo.mjs",
     "dev:demo": "pnpm build && node tests/ui/demo.mjs",
-    "build": "vite build && unocss && wrangler deploy --dry-run --outdir dist/worker",
-    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "build": "cf build",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test:ui": "playwright test -c playwright.ui.config.mjs",
-    "test:ux": "playwright test -c playwright.ux.config.mjs"
+    "test:ux": "playwright test -c playwright.ux.config.mjs",
+    "cf-typegen": "cf workers types --include-runtime=false",
+    "typecheck": "cf workers types --include-runtime=false && tsc --noEmit"
   },
   "dependencies": {
     "@barefootjs/client": "^0.40.2",
@@ -47,6 +48,7 @@
     "@unocss/preset-wind4": "^66.0.0",
     "@vitest/coverage-v8": "4.1.12",
     "axe-core": "^4.14.1",
+    "cf": "1.1.0",
     "fast-check": "^4",
     "miniflare": "5.20261103.0-beta",
     "oxfmt": "0.76.0",
@@ -54,9 +56,9 @@
     "postcss": "8.5.33",
     "typescript": "^5.6.0",
     "unocss": "^66.0.0",
-    "vite": "^6.0.0",
+    "vite": "7.3.8",
     "vitest": "4.1.12",
-    "wrangler": "^4.0.0"
+    "@cloudflare/vite-plugin": "2.0.3"
   },
   "packageManager": "pnpm@12.16.1",
   "engines": {
@@ -64,18 +66,5 @@
   },
   "bin": {
     "helpdesk": "./cli/helpdesk.mjs"
-  },
-  "cloudflare": {
-    "bindings": {
-      "ACCESS_ISSUER": {
-        "description": "運営画面を守る Cloudflare Access の **チームのドメイン**。`https://<チーム名>.cloudflareaccess.com` の形で入れます。先に、運営画面のホストに Access の Self-hosted application を作っておきます。"
-      },
-      "ACCESS_AUDIENCE": {
-        "description": "その Access アプリの **Application Audience (AUD)**。アプリの概要に表示されます。Worker はこの値と一致しないリクエストを拒否します。"
-      },
-      "SENDING_DOMAINS": {
-        "description": "Email Sending を有効にした窓口のドメイン。複数あるときはカンマ区切りです。例: `mail.example.com`。"
-      }
-    }
   }
 }

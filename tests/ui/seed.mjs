@@ -349,7 +349,10 @@ export async function startScene(
           type: 'ESModule',
           path: 'worker.js',
           contents: await readFile(
-            resolve(source, 'dist/worker/worker.js'),
+            resolve(
+              source,
+              '.cloudflare/output/v1/workers/default/bundle/index.js',
+            ),
             'utf8',
           ),
         },

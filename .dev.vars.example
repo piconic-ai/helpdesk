@@ -1,5 +1,0 @@
-# Values the Deploy to Cloudflare setup page asks for. Local development does
-# not read this file; it uses .dev.vars (see docs/dev/self-hosting.md).
-ACCESS_ISSUER=
-ACCESS_AUDIENCE=
-SENDING_DOMAINS=
