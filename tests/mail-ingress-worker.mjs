@@ -35,7 +35,9 @@ export default {
     }
     await worker.email(
       {
-        raw: request.body,
+        // Email Workers hand over a stream without a known length. A request
+        // body has one, which hid the R2 put failure that production hit.
+        raw: request.body.pipeThrough(new TransformStream()),
         from: request.headers.get('X-Envelope-From') ?? '',
         to: request.headers.get('X-Envelope-To'),
       },

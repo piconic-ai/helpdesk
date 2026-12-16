@@ -26,7 +26,9 @@ export async function archiveInbound(
 ) {
   if (await archivedMailbox(env.DB, job.to)) return false
   await reserveInbound(env.DB, job)
-  await env.RAW.put(job.rawKey, raw)
+  // Email Workers hand over a stream without a known length, which R2 rejects.
+  // Read it through once so the object has a length.
+  await env.RAW.put(job.rawKey, await new Response(raw).arrayBuffer())
   const state = await archiveState(env.DB, job)
   if (state === 'removed') await env.RAW.delete(job.rawKey)
   if (state === 'pending') {
