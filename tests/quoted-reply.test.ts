@@ -15,7 +15,11 @@ const gmailHtml =
 
 beforeAll(async () => {
   platform = await testPlatform()
-  env = { ...platform, ENVIRONMENT: 'local', LOCAL_OPERATOR: agent } as Bindings
+  env = {
+    ...platform,
+    ENVIRONMENT: 'local',
+    LOCAL_OPERATOR: agent,
+  } as unknown as Bindings
   await platform.DB.batch([
     platform.DB.prepare(
       "INSERT INTO operators VALUES('agent@example.org','agent')",
