@@ -584,6 +584,15 @@ dialog::backdrop {
   color: var(--colors-ink);
   font: var(--typography-reading);
 }
+.quoted-reply > summary {
+  width: fit-content;
+  padding-block: var(--spacing-xs);
+  color: var(--colors-muted);
+  font: var(--typography-caption);
+}
+.quoted-reply .message-body {
+  color: var(--colors-muted);
+}
 .attachments {
   padding: 0;
   list-style: none;

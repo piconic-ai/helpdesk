@@ -1,4 +1,6 @@
 import { html, raw } from 'hono/html'
+export const quotedReplyFold = (quote: string) =>
+  `<details class="quoted-reply"><summary>引用を表示</summary>${quote}</details>`
 // The caller passes HTML sanitized by the inbound mail reader.
 export function mailDocument(body: string, nonce: string) {
   return html`<!doctype html>

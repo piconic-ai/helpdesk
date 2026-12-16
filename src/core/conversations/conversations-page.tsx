@@ -18,10 +18,14 @@ import {
   Message,
   Notice,
 } from '../../ui/patterns'
+import { mailDocument, quotedReplyFold } from '../../ui/mail-page'
+import { foldTrailingQuote } from './quoted-html'
+import { splitQuotedReply } from './quoted-reply'
 import {
   AttachmentList,
   MessageAuthor,
   MessageText,
+  QuotedReply,
   StepLink,
   ThreadPanel,
   ThreadPanelTrigger,
@@ -130,7 +134,7 @@ function message(
         )}
         {m.delivery && <Delivery state={m.delivery} />}
       </MessageAuthor>
-      {m.body && (!draft || !canSend) && <MessageText>{m.body}</MessageText>}
+      {m.body && (!draft || !canSend) && messageText(m.kind, m.body)}
       {m.html && (
         <>
           <iframe
@@ -617,4 +621,21 @@ export function conversationPage(
     )
   return shell(c.subject, main, frame)
 }
-export { mailDocument as htmlMailPage } from '../../ui/mail-page'
+// Only mail from the other side is folded; what operators wrote is shown as is.
+function messageText(kind: string, body: string) {
+  const reply =
+    kind === 'inbound'
+      ? splitQuotedReply(body)
+      : ({ kind: 'whole', text: body } as const)
+  return reply.kind === 'whole' ? (
+    <MessageText>{reply.text}</MessageText>
+  ) : (
+    <>
+      <MessageText>{reply.text}</MessageText>
+      <QuotedReply>{reply.quote}</QuotedReply>
+    </>
+  )
+}
+export function htmlMailPage(html: string, nonce: string) {
+  return mailDocument(foldTrailingQuote(html, quotedReplyFold), nonce)
+}
