@@ -18,18 +18,17 @@ export function projectReadStatements(db: D1Database) {
   ]
 }
 export type ProjectRows = { marker: unknown[]; records: unknown[] }
+async function readProjectRows(db: D1Database): Promise<ProjectRows> {
+  const [marker, records] = await db.batch(projectReadStatements(db))
+  return { marker: marker.results, records: records.results }
+}
 // `read` is what the caller already fetched with projectReadStatements.
 export async function projectExtensions(
   db: D1Database,
   registry: Registry,
   read?: ProjectRows,
 ): Promise<Registry> {
-  const { marker, records: current } =
-    read ??
-    (await db.batch(projectReadStatements(db)).then(([m, r]) => ({
-      marker: m.results,
-      records: r.results,
-    })))
+  const { marker, records: current } = read ?? (await readProjectRows(db))
   let records = current
   if (!marker.length) {
     const defaults = registry.active.map((item) => [
