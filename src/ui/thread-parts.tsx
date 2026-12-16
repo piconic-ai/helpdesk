@@ -35,6 +35,12 @@ export function ThreadActivity({
 export const MessageText = ({ children }: Content) => (
   <p className="message-body">{children}</p>
 )
+export const QuotedReply = ({ children }: Content) => (
+  <details className="quoted-reply">
+    <summary>引用を表示</summary>
+    <MessageText>{children}</MessageText>
+  </details>
+)
 export const AttachmentList = ({ children }: Content) => (
   <ul className="attachments">{children}</ul>
 )
