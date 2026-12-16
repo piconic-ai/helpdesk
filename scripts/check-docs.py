@@ -146,8 +146,12 @@ def check_package(package):
 
 def check_bindings():
     bindings = worker['env']
-    for key, value in {**dict.fromkeys(settings, ''), 'ENVIRONMENT': 'production'}.items():
-        if bindings.get(key) != {'type': 'text', 'value': value}:
+    # A fork fills the three settings in, so they only have to be plain text.
+    if bindings.get('ENVIRONMENT') != {'type': 'text', 'value': 'production'}:
+        errors.append('cloudflare.config.ts: incorrect text binding: ENVIRONMENT')
+    for key in settings:
+        binding = bindings.get(key, {})
+        if binding.get('type') != 'text' or not isinstance(binding.get('value'), str):
             errors.append(f'cloudflare.config.ts: incorrect text binding: {key}')
     for key, kind in {'DB': 'd1', 'RAW': 'r2', 'JOBS': 'queue', 'EMAIL': 'send-email', 'ASSETS': 'assets'}.items():
         if bindings.get(key, {}).get('type') != kind:
