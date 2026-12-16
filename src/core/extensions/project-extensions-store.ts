@@ -11,16 +11,26 @@ const row = z.object({
 
 // Installation defaults are read from the deployed configuration, so existing
 // projects are adopted once, after both application and SQL migrations exist.
+export function projectReadStatements(db: D1Database) {
+  return [
+    db.prepare('SELECT value FROM settings WHERE name=?').bind(initialized),
+    rowsStatement(db),
+  ]
+}
+export type ProjectRows = { marker: unknown[]; records: unknown[] }
+async function readProjectRows(db: D1Database): Promise<ProjectRows> {
+  const [marker, records] = await db.batch(projectReadStatements(db))
+  return { marker: marker.results, records: records.results }
+}
+// `read` is what the caller already fetched with projectReadStatements.
 export async function projectExtensions(
   db: D1Database,
   registry: Registry,
+  read?: ProjectRows,
 ): Promise<Registry> {
-  const [marker, active] = await db.batch([
-    db.prepare('SELECT value FROM settings WHERE name=?').bind(initialized),
-    rowsStatement(db),
-  ])
-  let records = active.results
-  if (!marker.results.length) {
+  const { marker, records: current } = read ?? (await readProjectRows(db))
+  let records = current
+  if (!marker.length) {
     const defaults = registry.active.map((item) => [
       item.extension.id,
       item.enabledBy,

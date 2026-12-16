@@ -66,10 +66,10 @@ export function extensionStorage(db: D1Database, id: string) {
     },
   }
 }
-export async function readOverrides(db: D1Database) {
-  const rows = await db
-    .prepare('SELECT id,enabled,enabled_by FROM extension_settings')
-    .all()
+export function overridesStatement(db: D1Database) {
+  return db.prepare('SELECT id,enabled,enabled_by FROM extension_settings')
+}
+export function parseOverrides(rows: unknown[]) {
   return new Map(
     z
       .object({
@@ -78,7 +78,7 @@ export async function readOverrides(db: D1Database) {
         enabled_by: z.string(),
       })
       .array()
-      .parse(rows.results)
+      .parse(rows)
       .map((row) => [row.id, { enabled: !!row.enabled, by: row.enabled_by }]),
   )
 }

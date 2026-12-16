@@ -14,7 +14,8 @@ import {
   registry,
   type Registration,
 } from './registry'
-import { readOverrides, deliveryFailures } from './extension-store'
+import { deliveryFailures } from './extension-store'
+import { readStartup } from './startup-store'
 import { describe } from '../operations/runtime-usecase'
 import type { Context, Scope } from '../operations/catalog-usecase'
 import type { Panel } from './extension'
@@ -32,15 +33,20 @@ export async function configure(
   bundledIndexes: Record<string, readonly string[]> = {},
 ) {
   requireBindings(env)
-  const installed =
-    env.EXTENSIONS ?? registry(entries, await readOverrides(env.DB))
+  const startup = await readStartup(env.DB)
+  const installed = env.EXTENSIONS ?? registry(entries, startup.overrides)
   for (const { extension } of installed.active)
     requireExtensionBindings(env, extension)
   await inspectStartup(env)
-  await migrateExtensions(env.DB, installed.active, bundledIndexes)
+  await migrateExtensions(
+    env.DB,
+    installed.active,
+    bundledIndexes,
+    startup.applied,
+  )
   return {
     ...env,
-    EXTENSIONS: await projectExtensions(env.DB, installed),
+    EXTENSIONS: await projectExtensions(env.DB, installed, startup.project),
     PUBLIC_INTAKES: z
       .record(z.string(), intakePolicySchema)
       .parse(env.PUBLIC_INTAKES ?? publicIntakes),

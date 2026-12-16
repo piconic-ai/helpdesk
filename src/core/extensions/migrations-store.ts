@@ -1,23 +1,30 @@
 import { z } from 'zod'
 import type { Installed } from './registry'
+export function appliedStatement(db: D1Database) {
+  return db.prepare(
+    'SELECT extension,max(version) version FROM extension_migrations GROUP BY extension',
+  )
+}
+export function parseApplied(rows: unknown[]) {
+  return new Map(
+    z
+      .object({ extension: z.string(), version: z.number() })
+      .array()
+      .parse(rows)
+      .map((r) => [r.extension, r.version]),
+  )
+}
+// `applied` is what the caller already read, so a request that has nothing to
+// migrate needs no query of its own here.
 export async function migrateExtensions(
   db: D1Database,
   active: Installed[],
   bundledIndexes: Record<string, readonly string[]> = {},
+  applied?: Map<string, number>,
 ) {
   if (!active.length) return
-  const rows = await db
-    .prepare(
-      'SELECT extension,max(version) version FROM extension_migrations GROUP BY extension',
-    )
-    .all()
-  const versions = new Map(
-    z
-      .object({ extension: z.string(), version: z.number() })
-      .array()
-      .parse(rows.results)
-      .map((r) => [r.extension, r.version]),
-  )
+  const versions =
+    applied ?? parseApplied((await appliedStatement(db).all()).results)
   for (const { extension } of active) {
     const prefix =
       z
