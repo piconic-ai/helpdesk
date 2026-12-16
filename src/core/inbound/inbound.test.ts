@@ -33,7 +33,7 @@ beforeAll(async () => {
       assets: {
         binding: 'ASSETS',
         directory: './public',
-        run_worker_first: true,
+        run_worker_first: false,
         routerConfig: { has_user_worker: true },
       },
       email: { send_email: [{ name: 'EMAIL' }] },

@@ -1,0 +1,12 @@
+# Headers for static files. Pages and APIs get theirs from the Worker.
+/*
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex, nofollow
+
+# Vite names these files by their content, so they never change.
+/components/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Embedded on other sites by URL; keep the URL and refresh within minutes.
+/widget.js
+  Cache-Control: public, max-age=300

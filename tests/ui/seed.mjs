@@ -362,7 +362,7 @@ export async function startScene(
       assets: {
         binding: 'ASSETS',
         directory: resolve(source, 'public'),
-        run_worker_first: true,
+        run_worker_first: false,
         routerConfig: { has_user_worker: true },
       },
       d1Databases: ['DB'],

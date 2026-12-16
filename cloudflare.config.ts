@@ -6,8 +6,11 @@ export default defineConfig({
     compatibilityDate: '2026-11-03',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: 'worker.ts',
+    // Static files are answered by the assets service without invoking the
+    // Worker. Only the pages and APIs run it. Headers for the files are in
+    // public/_headers.
     assets: {
-      runWorkerFirst: true,
+      runWorkerFirst: false,
     },
     triggers: [
       triggers.scheduled({

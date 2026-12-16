@@ -136,7 +136,7 @@ pnpm exec cf queues create --queue-name helpdesk-dead-letters
 | `RAW` | R2 `helpdesk-mail`。元メール・添付 |
 | `JOBS` | Queues `helpdesk-jobs`。consumer の失敗が続いたジョブは `helpdesk-dead-letters` |
 | `EMAIL` | `bindings.sendEmail()` の送信 binding |
-| `ASSETS` | `./public` の画面と静的ファイル。認証を通すため `runWorkerFirst` を有効にする |
+| `ASSETS` | `./public` の画面と静的ファイル。静的ファイルは Cloudflare が Worker を呼ばずに返す(`runWorkerFirst` は `false`)。応答のヘッダーは `public/_headers` で決める |
 | `AI` | チャット拡張を有効にする場合に Workers AI を接続 |
 
 Zero Trust の Access で運営画面のホスト全体を対象に Self-hosted application を作り、初回セットアップ担当者だけを許可する Allow ポリシーを設定します。アプリの Application Audience (AUD) とチーム名を控えます。Worker はリクエストの JWT について署名、発行者と対象アプリを検証します。[Self-hosted application の設定](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)・[Access JWT の検証](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
