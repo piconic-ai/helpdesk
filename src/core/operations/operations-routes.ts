@@ -29,7 +29,6 @@ import {
   conversationPage,
   htmlMailPage,
 } from '../conversations/conversations-page'
-import { foldTrailingQuote } from '../conversations/quoted-html'
 import {
   consoleFrame,
   inboxMetadata,
@@ -298,7 +297,7 @@ app.get('/mail/:id', async (c) => {
     'Content-Security-Policy',
     `default-src 'none'; style-src 'self'; img-src https:; script-src 'nonce-${nonce}'; sandbox allow-scripts; frame-ancestors 'self'; base-uri 'none'`,
   )
-  return c.html(htmlMailPage(foldTrailingQuote(html), nonce))
+  return c.html(htmlMailPage(html, nonce))
 })
 app.get('/attachment', async (c) => {
   const key = z.string().min(1).parse(c.req.query('key'))

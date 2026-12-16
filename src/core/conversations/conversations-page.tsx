@@ -18,6 +18,8 @@ import {
   Message,
   Notice,
 } from '../../ui/patterns'
+import { mailDocument, quotedReplyFold } from '../../ui/mail-page'
+import { foldTrailingQuote } from './quoted-html'
 import { splitQuotedReply } from './quoted-reply'
 import {
   AttachmentList,
@@ -634,4 +636,6 @@ function messageText(kind: string, body: string) {
     </>
   )
 }
-export { mailDocument as htmlMailPage } from '../../ui/mail-page'
+export function htmlMailPage(html: string, nonce: string) {
+  return mailDocument(foldTrailingQuote(html, quotedReplyFold), nonce)
+}
