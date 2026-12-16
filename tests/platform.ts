@@ -9,7 +9,7 @@ export async function testPlatform(migrations?: (file: string) => boolean) {
       assets: {
         binding: 'ASSETS',
         directory: './public',
-        run_worker_first: true,
+        run_worker_first: false,
         routerConfig: { has_user_worker: true },
       },
       email: { send_email: [{ name: 'EMAIL' }] },
@@ -34,6 +34,8 @@ export async function testPlatform(migrations?: (file: string) => boolean) {
         throw new Error('No test AI response configured')
       },
     },
+    fetch: (url: string, init?: RequestInit) =>
+      runtime.dispatchFetch(url, init as never),
     dispose: () => runtime.dispose(),
   }
 }
